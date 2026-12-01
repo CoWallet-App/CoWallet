@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Chuỗi riêng của Module 1 (TV1: Tài khoản, Ví tiền & Mục tiêu tiết kiệm) -->
+    <string name="m1_title_wallet_profile">Ví tiền &amp; Tài khoản</string>
+    <string name="m1_subtitle_wallet_profile">Quản lý nhiều ví, chuyển tiền nội bộ, mục tiêu tiết kiệm &amp; hồ sơ cá nhân</string>
+    <string name="m1_dark_mode">Giao diện tối (Dark Mode)</string>
+    <string name="m1_open_login">Mở màn hình Đăng nhập</string>
+    <string name="m1_login_title">Đăng nhập CoWallet</string>
+    <string name="m1_hint_email">Email</string>
+    <string name="m1_hint_password">Mật khẩu</string>
+    <string name="m1_btn_login">Đăng nhập</string>
+</resources>

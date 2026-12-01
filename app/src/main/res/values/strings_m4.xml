@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Chuỗi riêng của Module 4 (TV4: Báo cáo, Lịch dòng tiền & Tiện ích) -->
+    <string name="m4_title_analytics">Báo cáo &amp; Thống kê</string>
+    <string name="m4_subtitle_analytics">TV4 triển khai: Biểu đồ tròn/cột (MPAndroidChart), Lịch dòng tiền, Nhắc nhở WorkManager &amp; Xuất CSV/PDF</string>
+</resources>

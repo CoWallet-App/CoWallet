@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Bảng màu Light Mode dùng chung theo Design System CoWallet -->
+    <color name="cw_primary">#0F766E</color>
+    <color name="cw_on_primary">#FFFFFF</color>
+    <color name="cw_primary_container">#CCFBF1</color>
+    <color name="cw_secondary">#2563EB</color>
+
+    <color name="cw_background">#F8FAFC</color>
+    <color name="cw_surface">#FFFFFF</color>
+    <color name="cw_text_primary">#0F172A</color>
+    <color name="cw_text_secondary">#64748B</color>
+
+    <!-- Màu ngữ nghĩa Tài chính -->
+    <color name="cw_income">#16A34A</color>
+    <color name="cw_expense">#DC2626</color>
+    <color name="cw_warning">#D97706</color>
+</resources>

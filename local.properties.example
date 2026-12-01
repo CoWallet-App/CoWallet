@@ -1,0 +1,5 @@
+# Copy 2 dong duoi day vao file local.properties (file local.properties KHONG duoc day len GitHub)
+# sdk.dir se duoc Android Studio tu dong dien.
+
+SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+SUPABASE_ANON_KEY=YOUR_SUPABASE_ANON_KEY

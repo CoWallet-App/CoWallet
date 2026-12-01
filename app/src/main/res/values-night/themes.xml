@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.CoWallet" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/cw_primary</item>
+        <item name="colorOnPrimary">@color/cw_on_primary</item>
+        <item name="colorPrimaryContainer">@color/cw_primary_container</item>
+        <item name="colorSecondary">@color/cw_secondary</item>
+        <item name="android:colorBackground">@color/cw_background</item>
+        <item name="colorSurface">@color/cw_surface</item>
+        <item name="android:statusBarColor">@color/cw_background</item>
+    </style>
+</resources>

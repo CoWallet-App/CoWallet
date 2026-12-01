@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Chuỗi riêng của Module 2 (TV2: Dashboard, Thu–Chi Cá nhân & Ngân sách) -->
+    <string name="m2_title_dashboard">Tổng quan tài chính</string>
+    <string name="m2_label_total_balance">Tổng số dư các ví</string>
+    <string name="m2_subtitle_dashboard">TV2 triển khai: Thu–Chi tháng, Ngân sách cảnh báo 80%/100%, Tóm tắt nợ nhóm &amp; 5 giao dịch gần nhất</string>
+</resources>

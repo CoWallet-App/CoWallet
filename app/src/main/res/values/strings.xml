@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Chỉ chứa chuỗi dùng chung toàn app. Chuỗi từng module đặt tại strings_m1..m4.xml -->
+    <string name="app_name">CoWallet</string>
+    <string name="nav_dashboard">Tổng quan</string>
+    <string name="nav_wallet">Ví tiền</string>
+    <string name="nav_groups">Quỹ nhóm</string>
+    <string name="nav_analytics">Báo cáo</string>
+    <string name="action_save">Lưu</string>
+    <string name="action_cancel">Hủy</string>
+</resources>

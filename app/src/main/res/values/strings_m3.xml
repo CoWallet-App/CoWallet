@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Chuỗi riêng của Module 3 (TV3: Quỹ Nhóm & Chia tiền Realtime) -->
+    <string name="m3_title_groups">Quỹ nhóm &amp; Chia tiền</string>
+    <string name="m3_subtitle_groups">TV3 triển khai: Tạo/Tham gia nhóm (mã mời/QR), Khoản chi Realtime, Tối giản công nợ &amp; Settle Up</string>
+</resources>
