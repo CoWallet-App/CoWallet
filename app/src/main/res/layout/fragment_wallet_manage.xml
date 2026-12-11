@@ -9,7 +9,7 @@
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="@string/m1_title_wallet_profile"
+        android:text="@string/m1_title_wallet"
         android:textColor="@color/cw_text_primary"
         android:textSize="22sp"
         android:textStyle="bold" />
@@ -18,22 +18,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:text="@string/m1_subtitle_wallet_profile"
+        android:text="@string/m1_saving_goals_subtitle"
         android:textColor="@color/cw_text_secondary" />
-
-    <com.google.android.material.materialswitch.MaterialSwitch
-        android:id="@+id/switchM1DarkMode"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="24dp"
-        android:text="@string/m1_dark_mode"
-        android:textColor="@color/cw_text_primary" />
-
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/btnM1OpenLogin"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:text="@string/m1_open_login" />
 
 </LinearLayout>

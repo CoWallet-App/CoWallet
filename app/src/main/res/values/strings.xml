@@ -4,8 +4,9 @@
     <string name="app_name">CoWallet</string>
     <string name="nav_dashboard">Tổng quan</string>
     <string name="nav_wallet">Ví tiền</string>
-    <string name="nav_groups">Quỹ nhóm</string>
+    <string name="nav_groups">Nhóm</string>
     <string name="nav_analytics">Báo cáo</string>
+    <string name="nav_profile">Cá nhân</string>
     <string name="action_save">Lưu</string>
     <string name="action_cancel">Hủy</string>
 </resources>

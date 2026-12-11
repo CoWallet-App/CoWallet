@@ -60,6 +60,7 @@ dependencies {
     implementation(libs.recyclerview)
     implementation(libs.swiperefreshlayout)
     implementation(libs.work.runtime)
+    implementation(libs.browser)
 
     // Network & Supabase REST / WebSocket
     implementation(libs.retrofit)

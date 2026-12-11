@@ -4,9 +4,16 @@
         <item name="colorPrimary">@color/cw_primary</item>
         <item name="colorOnPrimary">@color/cw_on_primary</item>
         <item name="colorPrimaryContainer">@color/cw_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/cw_deep_navy</item>
         <item name="colorSecondary">@color/cw_secondary</item>
         <item name="android:colorBackground">@color/cw_background</item>
         <item name="colorSurface">@color/cw_surface</item>
-        <item name="android:statusBarColor">@color/cw_primary</item>
+        <item name="colorOnSurface">@color/cw_text_primary</item>
+        <item name="colorOutline">@color/cw_outline</item>
+        <item name="colorControlActivated">@color/cw_primary</item>
+        <item name="textInputOutlinedStyle">@style/Widget.CoWallet.TextInputLayout</item>
+        <item name="android:statusBarColor">@color/cw_soft_blush</item>
+        <item name="android:navigationBarColor">@color/cw_nav_surface</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 </resources>

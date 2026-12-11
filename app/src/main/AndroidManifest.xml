@@ -29,9 +29,37 @@
             </intent-filter>
         </activity>
 
-        <!-- ========== M1 ACTIVITIES (TV1: auth/, profile/, wallet/, saving_goal/) ========== -->
+        <!-- ========== M1 ACTIVITIES (TV1: auth/, profile/) ========== -->
         <activity
             android:name=".auth.login.LoginActivity"
+            android:exported="true"
+            android:launchMode="singleTop">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="auth-callback"
+                    android:scheme="cowallet" />
+            </intent-filter>
+        </activity>
+        <activity
+            android:name=".auth.register.RegisterActivity"
+            android:exported="false" />
+        <activity
+            android:name=".auth.verify_otp.VerifyOtpActivity"
+            android:exported="false" />
+        <activity
+            android:name=".auth.forgot_password.ForgotPasswordActivity"
+            android:exported="false" />
+        <activity
+            android:name=".auth.forgot_password.ResetPasswordActivity"
+            android:exported="false" />
+        <activity
+            android:name=".auth.change_password.ChangePasswordActivity"
+            android:exported="false" />
+        <activity
+            android:name=".profile.edit.EditProfileActivity"
             android:exported="false" />
 
         <!-- ========== M2 ACTIVITIES (TV2: dashboard/, transaction/, category/, budget/) ========== -->

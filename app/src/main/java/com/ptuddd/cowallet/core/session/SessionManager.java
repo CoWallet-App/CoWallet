@@ -15,6 +15,10 @@ public class SessionManager {
     private static final String KEY_USER_ID = "user_id";
     private static final String KEY_USER_EMAIL = "user_email";
     private static final String KEY_USER_NAME = "user_name";
+    private static final String KEY_USER_AVATAR = "user_avatar";
+    private static final String KEY_USER_PHONE = "user_phone";
+    private static final String KEY_BANK_NAME = "bank_name";
+    private static final String KEY_BANK_ACCOUNT_NO = "bank_account_no";
     private static final String KEY_DARK_MODE = "dark_mode";
 
     private static volatile SessionManager instance;
@@ -78,6 +82,40 @@ public class SessionManager {
 
     public String getUserName() {
         return prefs.getString(KEY_USER_NAME, "");
+    }
+
+    public void saveProfileCache(
+            String fullName,
+            String avatarUrl,
+            String phone,
+            String bankName,
+            String bankAccountNo
+    ) {
+        SharedPreferences.Editor editor = prefs.edit()
+                .putString(KEY_USER_AVATAR, avatarUrl != null ? avatarUrl : "")
+                .putString(KEY_USER_PHONE, phone != null ? phone : "")
+                .putString(KEY_BANK_NAME, bankName != null ? bankName : "")
+                .putString(KEY_BANK_ACCOUNT_NO, bankAccountNo != null ? bankAccountNo : "");
+        if (fullName != null && !fullName.trim().isEmpty()) {
+            editor.putString(KEY_USER_NAME, fullName.trim());
+        }
+        editor.apply();
+    }
+
+    public String getUserAvatarUrl() {
+        return prefs.getString(KEY_USER_AVATAR, "");
+    }
+
+    public String getUserPhone() {
+        return prefs.getString(KEY_USER_PHONE, "");
+    }
+
+    public String getBankName() {
+        return prefs.getString(KEY_BANK_NAME, "");
+    }
+
+    public String getBankAccountNo() {
+        return prefs.getString(KEY_BANK_ACCOUNT_NO, "");
     }
 
     public void setDarkMode(boolean enabled) {

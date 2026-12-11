@@ -1,17 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Bảng màu Dark Mode dùng chung theo Design System CoWallet -->
-    <color name="cw_primary">#2DD4BF</color>
-    <color name="cw_on_primary">#042F2E</color>
-    <color name="cw_primary_container">#115E59</color>
-    <color name="cw_secondary">#60A5FA</color>
+    <color name="cw_primary">#FF628B</color>
+    <color name="cw_primary_dark">#FF7A9C</color>
+    <color name="cw_on_primary">#FFFFFF</color>
+    <color name="cw_primary_container">#3D1F2D</color>
+    <color name="cw_secondary">#4A7EFF</color>
 
-    <color name="cw_background">#0F172A</color>
-    <color name="cw_surface">#1E293B</color>
+    <color name="cw_gold">#FFB800</color>
+    <color name="cw_gold_container">#3B2E12</color>
+    <color name="cw_gold_surface">#1E1D1A</color>
+    <color name="cw_gold_stroke">#6B5118</color>
+    <color name="cw_gold_badge_text">#FFB800</color>
+    <color name="cw_soft_blush">#1A2138</color>
+    <color name="cw_deep_navy">#FFFFFF</color>
+
+    <color name="cw_background">#0F121F</color>
+    <color name="cw_profile_bg">#0F121F</color>
+    <color name="cw_profile_card_stroke">#2F3C61</color>
+    <color name="cw_switch_track_off">#334166</color>
+    <color name="cw_surface">#1A2138</color>
+    <color name="cw_nav_surface">#14192B</color>
+    <color name="cw_surface_variant">#242E4C</color>
+    <color name="cw_outline">#2F3C61</color>
     <color name="cw_text_primary">#F8FAFC</color>
-    <color name="cw_text_secondary">#94A3B8</color>
+    <color name="cw_text_secondary">#9AA6C0</color>
 
     <color name="cw_income">#4ADE80</color>
+    <color name="cw_income_container">#14532D</color>
     <color name="cw_expense">#F87171</color>
-    <color name="cw_warning">#FBBF24</color>
+    <color name="cw_expense_container">#7F1D1D</color>
+    <color name="cw_danger_surface">#2A1624</color>
+    <color name="cw_danger_stroke">#61243B</color>
+    <color name="cw_warning">#FFB800</color>
 </resources>
