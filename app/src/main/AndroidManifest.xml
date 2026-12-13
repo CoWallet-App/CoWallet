@@ -29,7 +29,7 @@
             </intent-filter>
         </activity>
 
-        <!-- ========== M1 ACTIVITIES (TV1: auth/, profile/) ========== -->
+        <!-- ========== M1 ACTIVITIES (TV1: auth/, profile/, wallet/, saving_goal/) ========== -->
         <activity
             android:name=".auth.login.LoginActivity"
             android:exported="true"
@@ -61,15 +61,24 @@
         <activity
             android:name=".profile.edit.EditProfileActivity"
             android:exported="false" />
+        <activity
+            android:name=".wallet.manage.WalletFormActivity"
+            android:exported="false" />
+        <activity
+            android:name=".wallet.transfer.WalletTransferActivity"
+            android:exported="false" />
+        <activity
+            android:name=".saving_goal.SavingGoalFormActivity"
+            android:exported="false" />
 
-        <!-- ========== M2 ACTIVITIES (TV2: dashboard/, transaction/, category/, budget/) ========== -->
-        <!-- Khai báo AddTransactionActivity, CategoryActivity... tại đây -->
+        <!-- ========== M2 ACTIVITIES (TV2: dashboard/, transaction/, category/, calendar/) ========== -->
+        <!-- Khai báo AddTransactionActivity, CategoryActivity, CalendarActivity... tại đây -->
 
         <!-- ========== M3 ACTIVITIES (TV3: group/) ========== -->
         <!-- Khai báo GroupDetailActivity, AddGroupExpenseActivity, QrScanActivity... tại đây -->
 
-        <!-- ========== M4 ACTIVITIES (TV4: analytics/, utility/) ========== -->
-        <!-- Khai báo CalendarActivity, ExportReportActivity, ReminderSettingsActivity... tại đây -->
+        <!-- ========== M4 ACTIVITIES (TV4: budget/, analytics/, utility/) ========== -->
+        <!-- Khai báo BudgetFormActivity, ExportReportActivity, ReminderSettingsActivity... tại đây -->
 
     </application>
 

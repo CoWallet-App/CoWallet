@@ -3,7 +3,7 @@ package com.ptuddd.cowallet.core.model;
 import com.google.gson.annotations.SerializedName;
 
 /**
- * Bảng budgets — Ngân sách theo danh mục/tháng (M2 sở hữu ghi; M4 đọc để cảnh báo).
+ * Bảng budgets — Ngân sách theo danh mục/tháng (M4 sở hữu ghi; M2 chỉ đọc nếu cần hiển thị tóm tắt).
  */
 public class Budget {
     @SerializedName("id")

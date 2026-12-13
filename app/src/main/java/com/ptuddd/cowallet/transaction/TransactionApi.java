@@ -1,6 +1,5 @@
 package com.ptuddd.cowallet.transaction;
 
-import com.ptuddd.cowallet.core.model.Budget;
 import com.ptuddd.cowallet.core.model.Category;
 import com.ptuddd.cowallet.core.model.Transaction;
 
@@ -15,7 +14,7 @@ import retrofit2.http.POST;
 import retrofit2.http.Query;
 
 /**
- * Retrofit API dùng cho cụm chức năng Thu–Chi, Danh mục & Ngân sách (TV2 phụ trách).
+ * Retrofit API dùng cho cụm chức năng Thu–Chi, Danh mục & Lịch dòng tiền (TV2 phụ trách).
  */
 public interface TransactionApi {
 
@@ -36,11 +35,5 @@ public interface TransactionApi {
     Call<List<Category>> createCategory(
             @Header("Prefer") String prefer,
             @Body Category category
-    );
-
-    @GET("rest/v1/budgets")
-    Call<List<Budget>> getBudgets(
-            @Query("user_id") String userIdFilter,
-            @Query("month_key") String monthFilter
     );
 }

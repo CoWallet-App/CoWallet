@@ -12,7 +12,7 @@ import androidx.fragment.app.Fragment;
 import com.ptuddd.cowallet.databinding.FragmentAnalyticsPersonalBinding;
 
 /**
- * Tab Báo cáo, Biểu đồ & Lịch dòng tiền (analytics/personal_chart/ — TV4 phụ trách).
+ * Tab Báo cáo, Ngân sách tháng & Tiện ích (analytics/personal_chart/ — TV4 phụ trách).
  */
 public class AnalyticsFragment extends Fragment {
 
