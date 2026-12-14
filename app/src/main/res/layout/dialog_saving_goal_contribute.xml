@@ -3,57 +3,339 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:background="@drawable/bg_m1_bottom_sheet"
     android:orientation="vertical"
     android:paddingHorizontal="20dp"
     android:paddingTop="12dp"
-    android:paddingBottom="8dp">
+    android:paddingBottom="22dp">
+
+    <!-- Drag handle -->
+    <View
+        android:layout_width="40dp"
+        android:layout_height="4dp"
+        android:layout_gravity="center_horizontal"
+        android:background="@drawable/bg_m1_drag_handle" />
+
+    <!-- Title + Subtitle -->
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp"
+        android:text="@string/m1_contribute_title"
+        android:textColor="@color/cw_text_primary"
+        android:textSize="18sp"
+        android:textStyle="bold" />
 
     <TextView
         android:id="@+id/tvContributeGoalSummary"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginTop="3dp"
         android:textColor="@color/cw_text_secondary"
-        android:textSize="13sp" />
+        android:textSize="12.5sp" />
 
-    <com.google.android.material.textfield.TextInputLayout
-        android:id="@+id/tilContributeWallet"
-        style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
+    <!-- Chọn ví trích tiền (Nguồn) -->
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:text="@string/m1_contribute_source_wallet"
+        android:textColor="@color/cw_text_primary"
+        android:textSize="13sp"
+        android:textStyle="bold" />
+
+    <LinearLayout
+        android:id="@+id/cardContributeWallet"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="14dp"
-        android:hint="@string/m1_contribute_source_wallet">
+        android:layout_marginTop="6dp"
+        android:background="@drawable/bg_m1_picker_box"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="14dp"
+        android:paddingVertical="11dp">
 
-        <AutoCompleteTextView
-            android:id="@+id/actvContributeWallet"
-            android:layout_width="match_parent"
+        <FrameLayout
+            android:id="@+id/flContributeWalletIconBg"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:background="@drawable/bg_m1_badge_surface">
+
+            <ImageView
+                android:id="@+id/imgContributeWalletIcon"
+                android:layout_width="19dp"
+                android:layout_height="19dp"
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_wallet_bank"
+                app:tint="@color/cw_secondary" />
+        </FrameLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:inputType="none"
-            android:textColor="@color/cw_text_primary" />
-    </com.google.android.material.textfield.TextInputLayout>
+            android:layout_marginStart="12dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tvContributeWalletName"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/cw_text_primary"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvContributeWalletBalance"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:textColor="@color/cw_text_secondary"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <ImageView
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_m1_chevron_down"
+            app:tint="@color/cw_text_secondary" />
+    </LinearLayout>
+
+    <!-- Số tiền nạp tích lũy -->
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:text="@string/m1_contribute_amount"
+        android:textColor="@color/cw_text_primary"
+        android:textSize="13sp"
+        android:textStyle="bold" />
 
     <com.google.android.material.textfield.TextInputLayout
         android:id="@+id/tilContributeAmount"
-        style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+        style="@style/Widget.CoWallet.TextInputLayout"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:hint="@string/m1_contribute_amount"
-        app:suffixText="đ">
+        android:layout_marginTop="6dp"
+        app:hintEnabled="false"
+        app:suffixText="đ"
+        app:suffixTextColor="@color/cw_text_secondary">
 
         <com.google.android.material.textfield.TextInputEditText
             android:id="@+id/edtContributeAmount"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:hint="1.000.000"
+            android:imeOptions="actionDone"
             android:inputType="number"
             android:maxLines="1"
-            android:textColor="@color/cw_text_primary" />
+            android:textColor="@color/cw_text_primary"
+            android:textColorHint="@color/cw_text_secondary"
+            android:textSize="15.5sp"
+            android:textStyle="bold" />
     </com.google.android.material.textfield.TextInputLayout>
 
-    <com.google.android.material.chip.Chip
-        android:id="@+id/chipFillRemaining"
-        style="@style/Widget.Material3.Chip.Assist"
-        android:layout_width="wrap_content"
+    <!-- 4 Quick-amount pills -->
+    <HorizontalScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:id="@+id/chipContribute500k"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:layout_marginEnd="8dp"
+                android:background="@drawable/bg_m1_chip_selector"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="horizontal"
+                android:paddingHorizontal="11dp">
+
+                <TextView
+                    android:id="@+id/tvContribute500k"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="500.000 đ"
+                    android:textColor="@color/cw_text_primary"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <ImageView
+                    android:id="@+id/checkContribute500k"
+                    android:layout_width="13dp"
+                    android:layout_height="13dp"
+                    android:layout_marginStart="4dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_m1_check"
+                    android:visibility="gone"
+                    app:tint="@color/cw_primary" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/chipContribute1m"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:layout_marginEnd="8dp"
+                android:background="@drawable/bg_m1_chip_selector"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="horizontal"
+                android:paddingHorizontal="11dp">
+
+                <TextView
+                    android:id="@+id/tvContribute1m"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="1.000.000 đ"
+                    android:textColor="@color/cw_text_primary"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <ImageView
+                    android:id="@+id/checkContribute1m"
+                    android:layout_width="13dp"
+                    android:layout_height="13dp"
+                    android:layout_marginStart="4dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_m1_check"
+                    android:visibility="gone"
+                    app:tint="@color/cw_primary" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/chipContribute2m"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:layout_marginEnd="8dp"
+                android:background="@drawable/bg_m1_chip_selector"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="horizontal"
+                android:paddingHorizontal="11dp">
+
+                <TextView
+                    android:id="@+id/tvContribute2m"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="2.000.000 đ"
+                    android:textColor="@color/cw_text_primary"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <ImageView
+                    android:id="@+id/checkContribute2m"
+                    android:layout_width="13dp"
+                    android:layout_height="13dp"
+                    android:layout_marginStart="4dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_m1_check"
+                    android:visibility="gone"
+                    app:tint="@color/cw_primary" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/chipFillRemaining"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:background="@drawable/bg_m1_chip_selector"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="horizontal"
+                android:paddingHorizontal="11dp">
+
+                <TextView
+                    android:id="@+id/tvFillRemaining"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/m1_fill_remaining"
+                    android:textColor="@color/cw_text_primary"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <ImageView
+                    android:id="@+id/checkFillRemaining"
+                    android:layout_width="13dp"
+                    android:layout_height="13dp"
+                    android:layout_marginStart="4dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_m1_check"
+                    android:visibility="gone"
+                    app:tint="@color/cw_primary" />
+            </LinearLayout>
+        </LinearLayout>
+    </HorizontalScrollView>
+
+    <!-- Live preview Sau khi nạp -->
+    <TextView
+        android:id="@+id/tvContributeAfterPreview"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp"
+        android:textColor="@color/cw_text_primary"
+        android:textSize="12.5sp"
+        android:textStyle="bold" />
+
+    <com.google.android.material.progressindicator.LinearProgressIndicator
+        android:id="@+id/progressContributeAfter"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
-        android:text="@string/m1_fill_remaining" />
+        android:max="100"
+        app:indicatorColor="@color/cw_gold"
+        app:trackColor="@color/cw_surface_variant"
+        app:trackCornerRadius="4dp"
+        app:trackThickness="7dp" />
+
+    <!-- Bottom buttons: HỦY | XÁC NHẬN NẠP TIỀN -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="18dp"
+        android:orientation="horizontal">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnContributeCancel"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_marginEnd="10dp"
+            android:layout_weight="1"
+            android:text="@string/m1_contribute_cancel_btn"
+            android:textColor="@color/cw_text_primary"
+            android:textSize="13.5sp"
+            android:textStyle="bold"
+            app:backgroundTint="@color/cw_surface"
+            app:cornerRadius="12dp"
+            app:strokeColor="@color/cw_outline"
+            app:strokeWidth="1.2dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnContributeConfirm"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1.35"
+            android:text="@string/m1_contribute_confirm_btn"
+            android:textColor="@color/cw_on_primary"
+            android:textSize="13.5sp"
+            android:textStyle="bold"
+            app:backgroundTint="@color/cw_primary"
+            app:cornerRadius="12dp" />
+    </LinearLayout>
 </LinearLayout>

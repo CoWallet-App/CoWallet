@@ -4,9 +4,12 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
@@ -16,6 +19,7 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.ptuddd.cowallet.R;
 import com.ptuddd.cowallet.auth.login.LoginActivity;
 import com.ptuddd.cowallet.core.config.SupabaseConfig;
@@ -34,6 +38,7 @@ import com.ptuddd.cowallet.wallet.transfer.WalletTransferActivity;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Tab Ví tiền & Mục tiêu tiết kiệm (Module 1).
@@ -47,6 +52,8 @@ public class WalletFragment extends Fragment {
     private WalletAdapter walletAdapter;
     private SavingGoalAdapter savingGoalAdapter;
     private final List<Wallet> cachedWallets = new ArrayList<>();
+    private final List<SavingGoal> cachedGoals = new ArrayList<>();
+    private String searchQuery = "";
     private int pendingRequests = 0;
     private boolean wasLoggedIn = false;
 
@@ -130,6 +137,29 @@ public class WalletFragment extends Fragment {
     private void setupListeners() {
         binding.swipeRefreshM1Wallet.setOnRefreshListener(this::refreshWalletData);
 
+        binding.btnM1SearchWallet.setOnClickListener(v -> toggleSearchBar());
+        binding.btnM1ClearSearch.setOnClickListener(v -> {
+            binding.edtM1SearchWallet.setText("");
+            hideSearchBar();
+        });
+        binding.edtM1SearchWallet.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                searchQuery = s != null ? s.toString().trim() : "";
+                applyFilteredLists();
+            }
+        });
+
+        binding.btnM1WalletNotify.setOnClickListener(v -> showSavingGoalReminders());
+
         binding.btnM1AddWallet.setOnClickListener(v -> {
             if (requireAuthenticated()) {
                 formLauncher.launch(new Intent(requireContext(), WalletFormActivity.class));
@@ -142,21 +172,78 @@ public class WalletFragment extends Fragment {
             }
         });
 
-        binding.btnM1AddGoal.setOnClickListener(v -> {
+        View.OnClickListener addGoalListener = v -> {
             if (requireAuthenticated()) {
                 formLauncher.launch(new Intent(requireContext(), SavingGoalFormActivity.class));
             }
-        });
+        };
+        binding.btnM1AddGoal.setOnClickListener(addGoalListener);
+        binding.tvM1GoldBadge.setOnClickListener(addGoalListener);
+    }
+
+    private void toggleSearchBar() {
+        if (binding.llM1SearchContainer.getVisibility() == View.VISIBLE) {
+            binding.edtM1SearchWallet.setText("");
+            hideSearchBar();
+        } else {
+            binding.llM1SearchContainer.setVisibility(View.VISIBLE);
+            binding.edtM1SearchWallet.requestFocus();
+            InputMethodManager imm = (InputMethodManager) requireContext().getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (imm != null) {
+                imm.showSoftInput(binding.edtM1SearchWallet, InputMethodManager.SHOW_IMPLICIT);
+            }
+        }
+    }
+
+    private void hideSearchBar() {
+        binding.llM1SearchContainer.setVisibility(View.GONE);
+        searchQuery = "";
+        applyFilteredLists();
+        InputMethodManager imm = (InputMethodManager) requireContext().getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (imm != null && binding.edtM1SearchWallet.getWindowToken() != null) {
+            imm.hideSoftInputFromWindow(binding.edtM1SearchWallet.getWindowToken(), 0);
+        }
+    }
+
+    private void showSavingGoalReminders() {
+        if (cachedGoals.isEmpty()) {
+            new MaterialAlertDialogBuilder(requireContext())
+                    .setTitle(R.string.m1_notification_title)
+                    .setMessage(R.string.m1_notification_empty)
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show();
+            return;
+        }
+
+        StringBuilder summary = new StringBuilder();
+        for (int i = 0; i < cachedGoals.size(); i++) {
+            SavingGoal goal = cachedGoals.get(i);
+            int percent = goal.getProgressPercent();
+            long remaining = Math.max(0L, goal.targetAmount - goal.currentAmount);
+            if (i > 0) {
+                summary.append("\n\n");
+            }
+            summary.append("• ").append(goal.name).append(" (").append(percent).append("%)");
+            if (remaining <= 0L) {
+                summary.append("\n   Đã hoàn thành mục tiêu!");
+            } else {
+                summary.append("\n   Còn thiếu: ").append(CurrencyUtils.formatVnd(remaining));
+            }
+        }
+
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.m1_notification_title)
+                .setMessage(summary.toString())
+                .setPositiveButton(android.R.string.ok, null)
+                .show();
     }
 
     private void renderSessionState() {
         if (!sessionManager.isLoggedIn()) {
             binding.tvM1TotalBalance.setText(CurrencyUtils.formatVnd(0L));
             cachedWallets.clear();
-            walletAdapter.submitList(cachedWallets);
-            savingGoalAdapter.submitList(new ArrayList<>());
-            binding.tvM1EmptyWallets.setVisibility(View.VISIBLE);
-            binding.tvM1EmptyGoals.setVisibility(View.VISIBLE);
+            cachedGoals.clear();
+            applyFilteredLists();
         }
     }
 
@@ -228,14 +315,56 @@ public class WalletFragment extends Fragment {
             total += wallet.balance;
         }
         binding.tvM1TotalBalance.setText(CurrencyUtils.formatVnd(total));
-        walletAdapter.submitList(cachedWallets);
-        binding.tvM1EmptyWallets.setVisibility(cachedWallets.isEmpty() ? View.VISIBLE : View.GONE);
+        applyFilteredLists();
     }
 
     private void bindSavingGoals(List<SavingGoal> goals) {
-        savingGoalAdapter.submitList(goals);
-        boolean empty = goals == null || goals.isEmpty();
-        binding.tvM1EmptyGoals.setVisibility(empty ? View.VISIBLE : View.GONE);
+        cachedGoals.clear();
+        if (goals != null) {
+            cachedGoals.addAll(goals);
+        }
+        int completedCount = 0;
+        for (SavingGoal g : cachedGoals) {
+            if (g.getProgressPercent() >= 100) {
+                completedCount++;
+            }
+        }
+        if (cachedGoals.isEmpty()) {
+            binding.tvM1GoldBadge.setText(R.string.m1_gold_badge_label);
+        } else {
+            binding.tvM1GoldBadge.setText(completedCount + "/" + cachedGoals.size() + " hoàn thành");
+        }
+        applyFilteredLists();
+    }
+
+    private void applyFilteredLists() {
+        if (binding == null) {
+            return;
+        }
+        String queryLower = searchQuery.toLowerCase(Locale.ROOT);
+
+        List<Wallet> filteredWallets = new ArrayList<>();
+        for (Wallet w : cachedWallets) {
+            if (queryLower.isEmpty()
+                    || (w.name != null && w.name.toLowerCase(Locale.ROOT).contains(queryLower))
+                    || WalletRepository.getTypeDisplayName(w.type).toLowerCase(Locale.ROOT).contains(queryLower)) {
+                filteredWallets.add(w);
+            }
+        }
+        walletAdapter.submitList(filteredWallets);
+        binding.tvM1EmptyWallets.setText(queryLower.isEmpty() ? R.string.m1_empty_wallets : R.string.m1_search_empty);
+        binding.tvM1EmptyWallets.setVisibility(filteredWallets.isEmpty() ? View.VISIBLE : View.GONE);
+
+        List<SavingGoal> filteredGoals = new ArrayList<>();
+        for (SavingGoal g : cachedGoals) {
+            if (queryLower.isEmpty()
+                    || (g.name != null && g.name.toLowerCase(Locale.ROOT).contains(queryLower))) {
+                filteredGoals.add(g);
+            }
+        }
+        savingGoalAdapter.submitList(filteredGoals);
+        binding.tvM1EmptyGoals.setText(queryLower.isEmpty() ? R.string.m1_empty_saving_goals : R.string.m1_search_empty);
+        binding.tvM1EmptyGoals.setVisibility(filteredGoals.isEmpty() ? View.VISIBLE : View.GONE);
     }
 
     private void handleContribute(SavingGoal goal, Wallet sourceWallet, long amount) {

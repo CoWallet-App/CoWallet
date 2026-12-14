@@ -62,6 +62,9 @@
             android:name=".profile.edit.EditProfileActivity"
             android:exported="false" />
         <activity
+            android:name=".profile.terms.TermsPolicyActivity"
+            android:exported="false" />
+        <activity
             android:name=".wallet.manage.WalletFormActivity"
             android:exported="false" />
         <activity

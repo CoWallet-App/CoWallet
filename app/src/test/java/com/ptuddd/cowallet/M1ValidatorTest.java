@@ -9,6 +9,8 @@ import com.ptuddd.cowallet.auth.AuthValidator;
 import com.ptuddd.cowallet.auth.GoogleOAuthHelper;
 import com.ptuddd.cowallet.core.model.SavingGoal;
 import com.ptuddd.cowallet.profile.ProfileValidator;
+import com.ptuddd.cowallet.saving_goal.SavingGoalIconStore;
+import com.ptuddd.cowallet.wallet.WalletUiHelper;
 
 import org.junit.Test;
 
@@ -139,5 +141,18 @@ public class M1ValidatorTest {
         assertEquals("MB Bank • 0901234567", ProfileValidator.formatBankSummary(" MB Bank ", " 0901 234 567 "));
         assertEquals("0901234567", ProfileValidator.formatBankSummary("", "0901234567"));
         assertEquals("", ProfileValidator.formatBankSummary("MB Bank", "   "));
+    }
+
+    @Test
+    public void walletUiHelper_formatsGroupingAndInfersGoalIcon() {
+        assertEquals("15.450.000", WalletUiHelper.formatGrouping(15_450_000L));
+        assertEquals("0", WalletUiHelper.formatGrouping(0L));
+        assertEquals("0", WalletUiHelper.formatGrouping(-100L));
+
+        assertEquals(SavingGoalIconStore.ICON_LAPTOP, SavingGoalIconStore.inferIconFromName("Mua Laptop mới"));
+        assertEquals(SavingGoalIconStore.ICON_TRAVEL, SavingGoalIconStore.inferIconFromName("Du lịch Đà Lạt"));
+        assertEquals(SavingGoalIconStore.ICON_HOME, SavingGoalIconStore.inferIconFromName("Tiền thuê nhà"));
+        assertEquals(SavingGoalIconStore.ICON_VEHICLE, SavingGoalIconStore.inferIconFromName("Mua xe máy"));
+        assertEquals(SavingGoalIconStore.ICON_PIGGY, SavingGoalIconStore.inferIconFromName("Quỹ dự phòng"));
     }
 }

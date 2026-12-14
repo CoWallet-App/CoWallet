@@ -27,9 +27,9 @@ import com.ptuddd.cowallet.profile.ProfileValidator;
 public class EditProfileActivity extends AppCompatActivity {
 
     private static final String[] POPULAR_BANKS = {
+            "MB Bank (Ngân hàng Quân Đội)",
             "Vietcombank",
             "Techcombank",
-            "MB Bank",
             "BIDV",
             "VietinBank",
             "ACB",
@@ -100,11 +100,14 @@ public class EditProfileActivity extends AppCompatActivity {
 
     private void setupListeners() {
         binding.btnProfileBack.setOnClickListener(v -> finish());
+        binding.tvProfileTopSave.setOnClickListener(v -> handleSave());
+        binding.btnProfileSave.setOnClickListener(v -> handleSave());
+
         binding.flAvatarContainer.setOnClickListener(v -> pickImageLauncher.launch("image/*"));
         binding.tvChangeAvatar.setOnClickListener(v -> pickImageLauncher.launch("image/*"));
         binding.tvRemoveAvatar.setOnClickListener(v -> clearAvatarSelection());
-        binding.btnCopyBankAccount.setOnClickListener(v -> copyBankAccount());
-        binding.btnProfileSave.setOnClickListener(v -> handleSave());
+
+        binding.tilBankAccount.setEndIconOnClickListener(v -> copyBankAccount());
     }
 
     private void clearAvatarSelection() {
@@ -304,6 +307,7 @@ public class EditProfileActivity extends AppCompatActivity {
 
     private void setLoading(boolean loading) {
         binding.btnProfileSave.setEnabled(!loading);
+        binding.tvProfileTopSave.setEnabled(!loading);
         binding.flAvatarContainer.setEnabled(!loading);
         binding.tvChangeAvatar.setEnabled(!loading);
         binding.tvRemoveAvatar.setEnabled(!loading);

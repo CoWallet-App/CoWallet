@@ -1,14 +1,18 @@
 package com.ptuddd.cowallet.profile;
 
 import android.app.Activity;
+import android.app.Dialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
 import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
@@ -28,8 +32,10 @@ import com.ptuddd.cowallet.core.model.UserProfile;
 import com.ptuddd.cowallet.core.network.ResultCallback;
 import com.ptuddd.cowallet.core.session.SessionManager;
 import com.ptuddd.cowallet.core.utils.ThemeUtils;
+import com.ptuddd.cowallet.databinding.DialogProfileLogoutBinding;
 import com.ptuddd.cowallet.databinding.FragmentProfileBinding;
 import com.ptuddd.cowallet.profile.edit.EditProfileActivity;
+import com.ptuddd.cowallet.profile.terms.TermsPolicyActivity;
 
 /**
  * Tab Cá nhân & Cài đặt tài khoản (Module 1).
@@ -105,9 +111,12 @@ public class ProfileFragment extends Fragment {
         );
 
         View.OnClickListener openProfileListener = v -> openEditProfile();
+        binding.btnM1ProfileSettings.setOnClickListener(openProfileListener);
         binding.btnM1EditProfile.setOnClickListener(openProfileListener);
         binding.rowM1EditProfile.setOnClickListener(openProfileListener);
         binding.cardM1BankInfo.setOnClickListener(openProfileListener);
+
+        binding.btnM1ProfileNotify.setOnClickListener(v -> showAccountStatusDialog());
 
         binding.btnM1CopyBank.setOnClickListener(v -> handleBankAction());
 
@@ -117,7 +126,30 @@ public class ProfileFragment extends Fragment {
             }
         });
 
+        binding.rowM1Terms.setOnClickListener(v ->
+                startActivity(new Intent(requireContext(), TermsPolicyActivity.class))
+        );
+
         binding.btnM1Logout.setOnClickListener(v -> confirmLogout());
+    }
+
+    private void showAccountStatusDialog() {
+        StringBuilder message = new StringBuilder();
+        if (!sessionManager.isLoggedIn()) {
+            message.append("• Bạn chưa đăng nhập tài khoản CoWallet.\n• Hãy đăng nhập để đồng bộ ví tiền, mục tiêu tiết kiệm và quỹ nhóm.");
+        } else {
+            boolean hasPhone = sessionManager.getUserPhone() != null && !sessionManager.getUserPhone().trim().isEmpty();
+            boolean hasBank = !currentBankAccountNo.isEmpty();
+            message.append("• Tài khoản: ").append(sessionManager.getUserEmail()).append("\n");
+            message.append("• Số điện thoại: ").append(hasPhone ? "Đã cập nhật" : "Chưa cập nhật").append("\n");
+            message.append("• STK nhận nợ nhóm: ").append(hasBank ? "Đã sẵn sàng sao chép" : "Chưa thiết lập").append("\n");
+            message.append("• Giao diện hiện tại: ").append(sessionManager.isDarkMode() ? "Chế độ Tối (Dark Mode)" : "Chế độ Sáng (Light Mode)");
+        }
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.m1_profile_notify_title)
+                .setMessage(message.toString())
+                .setPositiveButton(android.R.string.ok, null)
+                .show();
     }
 
     private void openEditProfile() {
@@ -200,7 +232,7 @@ public class ProfileFragment extends Fragment {
         if (cleanPhone.isEmpty()) {
             binding.tvM1UserPhone.setVisibility(View.GONE);
         } else {
-            binding.tvM1UserPhone.setText(cleanPhone);
+            binding.tvM1UserPhone.setText("SĐT: " + cleanPhone);
             binding.tvM1UserPhone.setVisibility(View.VISIBLE);
         }
     }
@@ -250,12 +282,24 @@ public class ProfileFragment extends Fragment {
     }
 
     private void confirmLogout() {
-        new MaterialAlertDialogBuilder(requireContext())
-                .setTitle(R.string.m1_logout_confirm_title)
-                .setMessage(R.string.m1_logout_confirm_message)
-                .setNegativeButton(R.string.action_cancel, null)
-                .setPositiveButton(R.string.m1_setting_logout, (dialog, which) -> performLogout())
-                .show();
+        Context context = requireContext();
+        Dialog dialog = new Dialog(context);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        DialogProfileLogoutBinding dialogBinding = DialogProfileLogoutBinding.inflate(LayoutInflater.from(context));
+        dialog.setContentView(dialogBinding.getRoot());
+
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            int width = Math.round(context.getResources().getDisplayMetrics().widthPixels * 0.88f);
+            dialog.getWindow().setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+
+        dialogBinding.btnLogoutCancel.setOnClickListener(v -> dialog.dismiss());
+        dialogBinding.btnLogoutConfirm.setOnClickListener(v -> {
+            dialog.dismiss();
+            performLogout();
+        });
+        dialog.show();
     }
 
     private void performLogout() {

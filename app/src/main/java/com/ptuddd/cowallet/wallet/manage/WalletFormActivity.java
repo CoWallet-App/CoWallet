@@ -1,13 +1,18 @@
 package com.ptuddd.cowallet.wallet.manage;
 
+import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.view.Gravity;
 import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.ptuddd.cowallet.R;
@@ -17,6 +22,7 @@ import com.ptuddd.cowallet.core.model.Wallet;
 import com.ptuddd.cowallet.core.network.ResultCallback;
 import com.ptuddd.cowallet.core.utils.NavConstants;
 import com.ptuddd.cowallet.databinding.ActivityWalletFormBinding;
+import com.ptuddd.cowallet.wallet.WalletUiHelper;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -35,8 +41,9 @@ public class WalletFormActivity extends AppCompatActivity {
     private ActivityWalletFormBinding binding;
     private WalletRepository repository;
     private String editingWalletId;
+    private String selectedType = WalletRepository.TYPE_CASH;
     private String selectedColorHex = COLOR_PALETTE[0];
-    private final List<View> colorSwatches = new ArrayList<>();
+    private final List<FrameLayout> colorSwatches = new ArrayList<>();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -47,8 +54,10 @@ public class WalletFormActivity extends AppCompatActivity {
         repository = new WalletRepository(this);
         editingWalletId = getIntent().getStringExtra(NavConstants.EXTRA_WALLET_ID);
 
+        WalletUiHelper.attachThousandFormatter(binding.edtWalletBalance, null);
         setupColorPicker();
         setupListeners();
+        updateWalletTypeUI();
 
         if (editingWalletId != null && !editingWalletId.isEmpty()) {
             binding.tvWalletFormTitle.setText(R.string.m1_wallet_edit_title);
@@ -61,45 +70,112 @@ public class WalletFormActivity extends AppCompatActivity {
 
     private void setupListeners() {
         binding.btnWalletBack.setOnClickListener(v -> finish());
+        binding.tvWalletTopSave.setOnClickListener(v -> handleSave());
         binding.btnWalletSave.setOnClickListener(v -> handleSave());
         binding.btnWalletDelete.setOnClickListener(v -> confirmDelete());
+
+        binding.optionTypeCash.setOnClickListener(v -> selectWalletType(WalletRepository.TYPE_CASH));
+        binding.optionTypeBank.setOnClickListener(v -> selectWalletType(WalletRepository.TYPE_BANK));
+        binding.optionTypeEwallet.setOnClickListener(v -> selectWalletType(WalletRepository.TYPE_EWALLET));
+    }
+
+    private void selectWalletType(String type) {
+        selectedType = type;
+        updateWalletTypeUI();
+    }
+
+    private void updateWalletTypeUI() {
+        boolean isCash = WalletRepository.TYPE_CASH.equals(selectedType);
+        boolean isBank = WalletRepository.TYPE_BANK.equals(selectedType);
+        boolean isEwallet = WalletRepository.TYPE_EWALLET.equals(selectedType);
+
+        int activeText = ContextCompat.getColor(this, R.color.cw_primary);
+        int normalText = ContextCompat.getColor(this, R.color.cw_text_primary);
+
+        binding.optionTypeCash.setSelected(isCash);
+        binding.checkTypeCash.setVisibility(isCash ? View.VISIBLE : View.GONE);
+        binding.tvTypeCash.setTextColor(isCash ? activeText : normalText);
+
+        binding.optionTypeBank.setSelected(isBank);
+        binding.checkTypeBank.setVisibility(isBank ? View.VISIBLE : View.GONE);
+        binding.tvTypeBank.setTextColor(isBank ? activeText : normalText);
+
+        binding.optionTypeEwallet.setSelected(isEwallet);
+        binding.checkTypeEwallet.setVisibility(isEwallet ? View.VISIBLE : View.GONE);
+        binding.tvTypeEwallet.setTextColor(isEwallet ? activeText : normalText);
     }
 
     private void setupColorPicker() {
         binding.llWalletColorPicker.removeAllViews();
         colorSwatches.clear();
 
-        int sizePx = dpToPx(34);
+        int outerSizePx = dpToPx(42);
+        int innerSizePx = dpToPx(34);
+        int checkSizePx = dpToPx(18);
         int marginPx = dpToPx(10);
 
         for (String hex : COLOR_PALETTE) {
+            FrameLayout outer = new FrameLayout(this);
+            LinearLayout.LayoutParams outerParams = new LinearLayout.LayoutParams(outerSizePx, outerSizePx);
+            outerParams.setMarginEnd(marginPx);
+            outer.setLayoutParams(outerParams);
+            outer.setTag(hex);
+
             View dot = new View(this);
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(sizePx, sizePx);
-            params.setMarginEnd(marginPx);
-            dot.setLayoutParams(params);
-            dot.setTag(hex);
-            dot.setOnClickListener(v -> {
+            FrameLayout.LayoutParams dotParams = new FrameLayout.LayoutParams(innerSizePx, innerSizePx, Gravity.CENTER);
+            dot.setLayoutParams(dotParams);
+            outer.addView(dot);
+
+            ImageView check = new ImageView(this);
+            FrameLayout.LayoutParams checkParams = new FrameLayout.LayoutParams(checkSizePx, checkSizePx, Gravity.CENTER);
+            check.setLayoutParams(checkParams);
+            check.setImageResource(R.drawable.ic_m1_check);
+            check.setImageTintList(ColorStateList.valueOf(Color.WHITE));
+            check.setVisibility(View.GONE);
+            outer.addView(check);
+
+            outer.setOnClickListener(v -> {
                 selectedColorHex = hex;
                 refreshColorSwatches();
             });
-            binding.llWalletColorPicker.addView(dot);
-            colorSwatches.add(dot);
+
+            binding.llWalletColorPicker.addView(outer);
+            colorSwatches.add(outer);
         }
         refreshColorSwatches();
     }
 
     private void refreshColorSwatches() {
-        int strokePx = dpToPx(3);
-        int borderColor = getColor(R.color.cw_text_primary);
-        for (View dot : colorSwatches) {
-            String hex = (String) dot.getTag();
-            GradientDrawable drawable = new GradientDrawable();
-            drawable.setShape(GradientDrawable.OVAL);
-            drawable.setColor(Color.parseColor(hex));
-            if (hex.equalsIgnoreCase(selectedColorHex)) {
-                drawable.setStroke(strokePx, borderColor);
+        int ringStrokePx = dpToPx(2);
+        int subtleBorderColor = ContextCompat.getColor(this, R.color.cw_outline);
+
+        for (FrameLayout outer : colorSwatches) {
+            String hex = (String) outer.getTag();
+            int fillColor = Color.parseColor(hex);
+            boolean selected = hex.equalsIgnoreCase(selectedColorHex);
+
+            View dot = outer.getChildAt(0);
+            ImageView check = (ImageView) outer.getChildAt(1);
+
+            GradientDrawable dotDrawable = new GradientDrawable();
+            dotDrawable.setShape(GradientDrawable.OVAL);
+            dotDrawable.setColor(fillColor);
+            if ("#1A2138".equalsIgnoreCase(hex)) {
+                dotDrawable.setStroke(dpToPx(1), subtleBorderColor);
             }
-            dot.setBackground(drawable);
+            dot.setBackground(dotDrawable);
+
+            if (selected) {
+                GradientDrawable halo = new GradientDrawable();
+                halo.setShape(GradientDrawable.OVAL);
+                halo.setColor(Color.TRANSPARENT);
+                halo.setStroke(ringStrokePx, fillColor);
+                outer.setBackground(halo);
+                check.setVisibility(View.VISIBLE);
+            } else {
+                outer.setBackground(null);
+                check.setVisibility(View.GONE);
+            }
         }
     }
 
@@ -123,15 +199,16 @@ public class WalletFormActivity extends AppCompatActivity {
 
     private void bindWallet(Wallet wallet) {
         binding.edtWalletName.setText(wallet.name);
-        binding.edtWalletBalance.setText(String.valueOf(wallet.balance));
+        binding.edtWalletBalance.setText(WalletUiHelper.formatGrouping(wallet.balance));
 
         if (WalletRepository.TYPE_BANK.equals(wallet.type)) {
-            binding.chipTypeBank.setChecked(true);
+            selectedType = WalletRepository.TYPE_BANK;
         } else if (WalletRepository.TYPE_EWALLET.equals(wallet.type)) {
-            binding.chipTypeEwallet.setChecked(true);
+            selectedType = WalletRepository.TYPE_EWALLET;
         } else {
-            binding.chipTypeCash.setChecked(true);
+            selectedType = WalletRepository.TYPE_CASH;
         }
+        updateWalletTypeUI();
 
         if (wallet.colorHex != null && !wallet.colorHex.isEmpty()) {
             selectedColorHex = wallet.colorHex;
@@ -164,8 +241,7 @@ public class WalletFormActivity extends AppCompatActivity {
             return;
         }
 
-        String type = resolveSelectedType();
-        String icon = resolveIconName(type);
+        String icon = resolveIconName(selectedType);
 
         setLoading(true);
         ResultCallback<Wallet> callback = new ResultCallback<Wallet>() {
@@ -185,9 +261,9 @@ public class WalletFormActivity extends AppCompatActivity {
         };
 
         if (editingWalletId != null && !editingWalletId.isEmpty()) {
-            repository.updateWallet(editingWalletId, name, type, balance, icon, selectedColorHex, callback);
+            repository.updateWallet(editingWalletId, name, selectedType, balance, icon, selectedColorHex, callback);
         } else {
-            repository.createWallet(name, type, balance, icon, selectedColorHex, callback);
+            repository.createWallet(name, selectedType, balance, icon, selectedColorHex, callback);
         }
     }
 
@@ -222,17 +298,6 @@ public class WalletFormActivity extends AppCompatActivity {
         });
     }
 
-    private String resolveSelectedType() {
-        int checkedId = binding.chipGroupWalletType.getCheckedChipId();
-        if (checkedId == R.id.chipTypeBank) {
-            return WalletRepository.TYPE_BANK;
-        }
-        if (checkedId == R.id.chipTypeEwallet) {
-            return WalletRepository.TYPE_EWALLET;
-        }
-        return WalletRepository.TYPE_CASH;
-    }
-
     private String resolveIconName(String type) {
         if (WalletRepository.TYPE_BANK.equals(type)) {
             return "bank";
@@ -245,6 +310,7 @@ public class WalletFormActivity extends AppCompatActivity {
 
     private void setLoading(boolean loading) {
         binding.btnWalletSave.setEnabled(!loading);
+        binding.tvWalletTopSave.setEnabled(!loading);
         binding.btnWalletDelete.setEnabled(!loading);
         binding.progressWalletForm.setVisibility(loading ? View.VISIBLE : View.GONE);
     }

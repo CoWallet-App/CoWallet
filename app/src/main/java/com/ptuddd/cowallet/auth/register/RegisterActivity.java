@@ -13,7 +13,6 @@ import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.ptuddd.cowallet.R;
 import com.ptuddd.cowallet.auth.AuthValidator;
 import com.ptuddd.cowallet.auth.verify_otp.VerifyOtpActivity;
@@ -21,6 +20,7 @@ import com.ptuddd.cowallet.core.config.SupabaseConfig;
 import com.ptuddd.cowallet.core.network.ResultCallback;
 import com.ptuddd.cowallet.core.ui.MainActivity;
 import com.ptuddd.cowallet.databinding.ActivityAuthRegisterBinding;
+import com.ptuddd.cowallet.profile.terms.TermsPolicyActivity;
 
 public class RegisterActivity extends AppCompatActivity {
 
@@ -67,11 +67,7 @@ public class RegisterActivity extends AppCompatActivity {
     }
 
     private void showTermsDialog() {
-        new MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.m1_terms_dialog_title)
-                .setMessage(R.string.m1_terms_dialog_message)
-                .setPositiveButton(android.R.string.ok, null)
-                .show();
+        startActivity(new Intent(this, TermsPolicyActivity.class));
     }
 
     private void handleRegister() {

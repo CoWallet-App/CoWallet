@@ -14,45 +14,121 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="@color/cw_surface"
+            android:background="@color/cw_background"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingHorizontal="16dp"
-            android:paddingVertical="12dp">
+            android:paddingTop="14dp"
+            android:paddingBottom="8dp">
 
             <TextView
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
                 android:text="@string/m1_title_wallet"
                 android:textColor="@color/cw_text_primary"
                 android:textSize="20sp"
                 android:textStyle="bold" />
 
+            <ImageButton
+                android:id="@+id/btnM1SearchWallet"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/m1_search_wallet_hint"
+                android:padding="7dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_m1_search"
+                app:tint="@color/cw_text_primary" />
+
+            <ImageButton
+                android:id="@+id/btnM1WalletNotify"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:layout_marginStart="2dp"
+                android:layout_marginEnd="6dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/m1_notification_title"
+                android:padding="7dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_m1_notification"
+                app:tint="@color/cw_text_primary" />
+
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnM1AddWallet"
                 android:layout_width="wrap_content"
-                android:layout_height="36dp"
+                android:layout_height="34dp"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:minWidth="0dp"
-                android:paddingHorizontal="14dp"
+                android:paddingHorizontal="12dp"
                 android:text="@string/m1_btn_add_wallet"
                 android:textColor="@color/cw_on_primary"
-                android:textSize="13sp"
+                android:textSize="12.5sp"
                 android:textStyle="bold"
                 app:backgroundTint="@color/cw_primary"
-                app:cornerRadius="18dp"
+                app:cornerRadius="17dp"
                 app:icon="@drawable/ic_wallet_add"
                 app:iconPadding="4dp"
-                app:iconSize="16dp"
+                app:iconSize="15dp"
                 app:iconTint="@color/cw_on_primary" />
         </LinearLayout>
 
-        <View
+        <LinearLayout
+            android:id="@+id/llM1SearchContainer"
             android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:background="@color/cw_outline" />
+            android:layout_height="wrap_content"
+            android:background="@color/cw_background"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="16dp"
+            android:paddingBottom="6dp"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="40dp"
+                android:background="@drawable/bg_m1_badge_surface"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="12dp">
+
+                <ImageView
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_m1_search"
+                    app:tint="@color/cw_text_secondary" />
+
+                <EditText
+                    android:id="@+id/edtM1SearchWallet"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:background="@null"
+                    android:hint="@string/m1_search_wallet_hint"
+                    android:imeOptions="actionSearch"
+                    android:inputType="text"
+                    android:maxLines="1"
+                    android:textColor="@color/cw_text_primary"
+                    android:textColorHint="@color/cw_text_secondary"
+                    android:textSize="13.5sp" />
+
+                <ImageButton
+                    android:id="@+id/btnM1ClearSearch"
+                    android:layout_width="28dp"
+                    android:layout_height="28dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/action_cancel"
+                    android:padding="5dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_m1_close"
+                    app:tint="@color/cw_text_secondary" />
+            </LinearLayout>
+        </LinearLayout>
 
         <androidx.core.widget.NestedScrollView
             android:layout_width="match_parent"
@@ -65,14 +141,17 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="16dp">
+                android:paddingHorizontal="16dp"
+                android:paddingTop="8dp"
+                android:paddingBottom="16dp">
 
+                <!-- Hero Card Tổng tài sản -->
                 <com.google.android.material.card.MaterialCardView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     app:cardBackgroundColor="@android:color/transparent"
                     app:cardCornerRadius="20dp"
-                    app:cardElevation="2dp"
+                    app:cardElevation="3dp"
                     app:strokeWidth="0dp">
 
                     <LinearLayout
@@ -105,75 +184,104 @@
                                 android:layout_marginTop="4dp"
                                 android:text="0 đ"
                                 android:textColor="@color/cw_on_primary"
-                                android:textSize="26sp"
+                                android:textSize="27sp"
                                 android:textStyle="bold" />
+
+                            <LinearLayout
+                                android:id="@+id/btnM1TransferWallet"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="8dp"
+                                android:background="?attr/selectableItemBackground"
+                                android:clickable="true"
+                                android:focusable="true"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal"
+                                android:paddingVertical="2dp">
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:alpha="0.95"
+                                    android:text="@string/m1_hero_transfer_link"
+                                    android:textColor="@color/cw_on_primary"
+                                    android:textSize="12.5sp"
+                                    android:textStyle="bold" />
+
+                                <ImageView
+                                    android:layout_width="15dp"
+                                    android:layout_height="15dp"
+                                    android:layout_marginStart="5dp"
+                                    android:contentDescription="@null"
+                                    android:src="@drawable/ic_wallet_transfer"
+                                    app:tint="@color/cw_on_primary" />
+                            </LinearLayout>
                         </LinearLayout>
 
                         <ImageView
-                            android:layout_width="56dp"
-                            android:layout_height="56dp"
-                            android:layout_marginStart="12dp"
+                            android:layout_width="76dp"
+                            android:layout_height="76dp"
+                            android:layout_marginStart="8dp"
                             android:contentDescription="@string/app_name"
                             android:scaleType="fitCenter"
                             android:src="@drawable/img_mascot_login" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnM1TransferWallet"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="match_parent"
-                    android:layout_height="48dp"
-                    android:layout_marginTop="12dp"
-                    android:text="@string/m1_btn_transfer_between_wallets"
-                    android:textColor="@color/cw_text_primary"
-                    android:textSize="14sp"
-                    android:textStyle="bold"
-                    app:backgroundTint="@color/cw_surface"
-                    app:cornerRadius="14dp"
-                    app:icon="@drawable/ic_wallet_transfer"
-                    app:iconGravity="textStart"
-                    app:iconPadding="8dp"
-                    app:iconSize="18dp"
-                    app:iconTint="@color/cw_primary"
-                    app:strokeColor="@color/cw_outline"
-                    app:strokeWidth="1.5dp" />
-
+                <!-- Khu vực DANH SÁCH VÍ -->
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="18dp"
-                    android:layout_marginBottom="10dp"
+                    android:layout_marginBottom="8dp"
+                    android:letterSpacing="0.06"
                     android:text="@string/m1_section_wallets"
-                    android:textColor="@color/cw_text_primary"
-                    android:textSize="16sp"
-                    android:textStyle="bold" />
-
-                <androidx.recyclerview.widget.RecyclerView
-                    android:id="@+id/rvM1Wallets"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:nestedScrollingEnabled="false" />
-
-                <TextView
-                    android:id="@+id/tvM1EmptyWallets"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:background="@drawable/bg_m1_badge_surface"
-                    android:gravity="center"
-                    android:padding="18dp"
-                    android:text="@string/m1_empty_wallets"
+                    android:textAllCaps="true"
                     android:textColor="@color/cw_text_secondary"
-                    android:textSize="13sp"
-                    android:visibility="gone" />
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
 
                 <com.google.android.material.card.MaterialCardView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="14dp"
+                    app:cardBackgroundColor="@color/cw_surface"
+                    app:cardCornerRadius="16dp"
+                    app:cardElevation="0dp"
+                    app:strokeColor="@color/cw_outline"
+                    app:strokeWidth="1dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical">
+
+                        <androidx.recyclerview.widget.RecyclerView
+                            android:id="@+id/rvM1Wallets"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:nestedScrollingEnabled="false" />
+
+                        <TextView
+                            android:id="@+id/tvM1EmptyWallets"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center"
+                            android:padding="20dp"
+                            android:text="@string/m1_empty_wallets"
+                            android:textColor="@color/cw_text_secondary"
+                            android:textSize="13sp"
+                            android:visibility="gone" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+
+                <!-- Khu vực MỤC TIÊU TIẾT KIỆM (Gold Card) -->
+                <com.google.android.material.card.MaterialCardView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
                     app:cardBackgroundColor="@color/cw_gold_surface"
                     app:cardCornerRadius="20dp"
-                    app:cardElevation="1dp"
+                    app:cardElevation="0dp"
                     app:strokeColor="@color/cw_gold_stroke"
                     app:strokeWidth="1.5dp">
 
@@ -181,45 +289,39 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="vertical"
-                        android:padding="16dp">
+                        android:paddingHorizontal="14dp"
+                        android:paddingTop="14dp"
+                        android:paddingBottom="12dp">
 
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginBottom="12dp"
+                            android:layout_marginBottom="8dp"
                             android:gravity="center_vertical"
                             android:orientation="horizontal">
 
-                            <LinearLayout
+                            <TextView
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:orientation="vertical">
+                                android:letterSpacing="0.05"
+                                android:text="@string/m1_section_saving_goals"
+                                android:textAllCaps="true"
+                                android:textColor="@color/cw_gold_badge_text"
+                                android:textSize="12.5sp"
+                                android:textStyle="bold" />
 
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="@string/m1_section_saving_goals"
-                                    android:textColor="@color/cw_text_primary"
-                                    android:textSize="16sp"
-                                    android:textStyle="bold" />
-
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginTop="2dp"
-                                    android:text="@string/m1_saving_goals_subtitle"
-                                    android:textColor="@color/cw_text_secondary"
-                                    android:textSize="12sp" />
-                            </LinearLayout>
-
-                            <ImageView
-                                android:layout_width="56dp"
-                                android:layout_height="56dp"
-                                android:layout_marginStart="10dp"
-                                android:contentDescription="@string/m1_section_saving_goals"
-                                android:scaleType="fitCenter"
-                                android:src="@drawable/img_mascot_register" />
+                            <TextView
+                                android:id="@+id/tvM1GoldBadge"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:background="@drawable/bg_m1_badge_gold"
+                                android:paddingHorizontal="10dp"
+                                android:paddingVertical="4dp"
+                                android:text="@string/m1_gold_badge_label"
+                                android:textColor="@color/cw_gold_badge_text"
+                                android:textSize="11sp"
+                                android:textStyle="bold" />
                         </LinearLayout>
 
                         <androidx.recyclerview.widget.RecyclerView
@@ -232,7 +334,6 @@
                             android:id="@+id/tvM1EmptyGoals"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:background="@drawable/bg_m1_badge_surface"
                             android:gravity="center"
                             android:padding="16dp"
                             android:text="@string/m1_empty_saving_goals"
@@ -244,21 +345,23 @@
                             android:id="@+id/btnM1AddGoal"
                             style="@style/Widget.Material3.Button.OutlinedButton"
                             android:layout_width="match_parent"
-                            android:layout_height="44dp"
-                            android:layout_marginTop="4dp"
+                            android:layout_height="42dp"
+                            android:layout_marginTop="8dp"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
                             android:text="@string/m1_btn_add_goal_piggy"
-                            android:textColor="@color/cw_primary"
-                            android:textSize="13sp"
+                            android:textColor="@color/cw_gold_badge_text"
+                            android:textSize="12.5sp"
                             android:textStyle="bold"
-                            app:backgroundTint="@color/cw_surface"
+                            app:backgroundTint="@color/cw_gold_container"
                             app:cornerRadius="12dp"
                             app:icon="@drawable/ic_wallet_add"
                             app:iconGravity="textStart"
                             app:iconPadding="6dp"
-                            app:iconSize="16dp"
-                            app:iconTint="@color/cw_primary"
+                            app:iconSize="15dp"
+                            app:iconTint="@color/cw_gold_badge_text"
                             app:strokeColor="@color/cw_gold_stroke"
-                            app:strokeWidth="1.2dp" />
+                            app:strokeWidth="1dp" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
             </LinearLayout>
