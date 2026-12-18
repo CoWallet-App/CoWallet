@@ -2,6 +2,8 @@ package com.ptuddd.cowallet.group;
 
 import com.ptuddd.cowallet.core.model.Group;
 import com.ptuddd.cowallet.core.model.GroupExpense;
+import com.ptuddd.cowallet.core.model.GroupExpenseSplit;
+import com.ptuddd.cowallet.core.model.GroupMember;
 import com.ptuddd.cowallet.core.model.Settlement;
 
 import java.util.List;
@@ -9,18 +11,22 @@ import java.util.Map;
 
 import retrofit2.Call;
 import retrofit2.http.Body;
+import retrofit2.http.DELETE;
 import retrofit2.http.GET;
 import retrofit2.http.Header;
 import retrofit2.http.POST;
 import retrofit2.http.Query;
 
 /**
- * Retrofit API dùng cho cụm chức năng Quỹ Nhóm (list, invite_qr, expense, debt — TV3).
+ * Retrofit API dùng cho cụm chức năng Quỹ Nhóm (list, invite_qr, detail, expense, debt — TV3).
  */
 public interface GroupApi {
 
     @GET("rest/v1/groups")
     Call<List<Group>> getGroups(@Query("order") String order);
+
+    @GET("rest/v1/groups")
+    Call<List<Group>> findGroupByInviteCode(@Query("invite_code") String inviteCodeFilter);
 
     @POST("rest/v1/groups")
     Call<List<Group>> createGroup(
@@ -28,10 +34,40 @@ public interface GroupApi {
             @Body Group group
     );
 
+    @GET("rest/v1/group_members")
+    Call<List<GroupMember>> getGroupMembers(@Query("group_id") String groupIdFilter);
+
+    @POST("rest/v1/group_members")
+    Call<List<GroupMember>> addGroupMember(
+            @Header("Prefer") String prefer,
+            @Body GroupMember member
+    );
+
+    @DELETE("rest/v1/group_members")
+    Call<Void> leaveGroup(
+            @Query("group_id") String groupIdFilter,
+            @Query("user_id") String userIdFilter
+    );
+
     @GET("rest/v1/group_expenses")
     Call<List<GroupExpense>> getGroupExpenses(
             @Query("group_id") String groupIdFilter,
             @Query("order") String order
+    );
+
+    @POST("rest/v1/group_expenses")
+    Call<List<GroupExpense>> createGroupExpense(
+            @Header("Prefer") String prefer,
+            @Body GroupExpense expense
+    );
+
+    @GET("rest/v1/group_expense_splits")
+    Call<List<GroupExpenseSplit>> getGroupExpenseSplits(@Query("expense_id") String expenseIdFilter);
+
+    @POST("rest/v1/group_expense_splits")
+    Call<List<GroupExpenseSplit>> createGroupExpenseSplits(
+            @Header("Prefer") String prefer,
+            @Body List<GroupExpenseSplit> splits
     );
 
     @GET("rest/v1/settlements")
