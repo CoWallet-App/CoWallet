@@ -214,4 +214,5 @@
     <string name="m1_error_supabase_config">Chưa cấu hình SUPABASE_URL / SUPABASE_ANON_KEY trong local.properties</string>
     <string name="m1_error_network">Lỗi kết nối mạng</string>
     <string name="m1_error_not_logged_in">Vui lòng đăng nhập để sử dụng chức năng này</string>
+    <string name="m1_session_expired">Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại</string>
 </resources>

@@ -120,10 +120,37 @@ public class LoginRepository {
         });
     }
 
+    public interface SessionRefreshCallback {
+        void onSuccess(AuthResponse data);
+
+        void onSessionExpired(String message);
+
+        void onNetworkError(String message);
+    }
+
     public void refreshSession(ResultCallback<AuthResponse> callback) {
+        refreshSessionWithStatus(new SessionRefreshCallback() {
+            @Override
+            public void onSuccess(AuthResponse data) {
+                callback.onSuccess(data);
+            }
+
+            @Override
+            public void onSessionExpired(String message) {
+                callback.onError(message);
+            }
+
+            @Override
+            public void onNetworkError(String message) {
+                callback.onError(message);
+            }
+        });
+    }
+
+    public void refreshSessionWithStatus(SessionRefreshCallback callback) {
         String refreshToken = sessionManager.getRefreshToken();
         if (refreshToken == null || refreshToken.isEmpty()) {
-            callback.onError("Phiên đăng nhập đã hết hạn");
+            callback.onSessionExpired("Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại");
             return;
         }
 
@@ -133,24 +160,54 @@ public class LoginRepository {
         authApi.refreshToken(body).enqueue(new Callback<AuthResponse>() {
             @Override
             public void onResponse(@NonNull Call<AuthResponse> call, @NonNull Response<AuthResponse> response) {
-                if (response.isSuccessful() && response.body() != null && response.body().user != null) {
+                if (response.isSuccessful()
+                        && response.body() != null
+                        && response.body().accessToken != null
+                        && !response.body().accessToken.isEmpty()) {
                     AuthResponse auth = response.body();
+                    String nextRefresh = (auth.refreshToken != null && !auth.refreshToken.isEmpty())
+                            ? auth.refreshToken
+                            : refreshToken;
+                    String userId = (auth.user != null && auth.user.id != null && !auth.user.id.isEmpty())
+                            ? auth.user.id
+                            : sessionManager.getUserId();
+                    String email = (auth.user != null && auth.user.email != null && !auth.user.email.isEmpty())
+                            ? auth.user.email
+                            : sessionManager.getUserEmail();
                     sessionManager.saveSession(
                             auth.accessToken,
-                            auth.refreshToken,
-                            auth.user.id,
-                            auth.user.email,
+                            nextRefresh,
+                            userId,
+                            email,
                             sessionManager.getUserName()
                     );
                     callback.onSuccess(auth);
+                    return;
+                }
+
+                // Nếu TokenAuthenticator vừa xoay vòng refresh_token trong lúc request này đang chạy,
+                // phiên hiện tại vẫn hợp lệ nên không được đá user ra màn hình đăng nhập.
+                String latestRefresh = sessionManager.getRefreshToken();
+                if (sessionManager.isLoggedIn()
+                        && latestRefresh != null
+                        && !latestRefresh.isEmpty()
+                        && !latestRefresh.equals(refreshToken)) {
+                    callback.onSuccess(null);
+                    return;
+                }
+
+                int code = response.code();
+                String message = AuthErrorParser.parse(response, "Không làm mới được phiên đăng nhập");
+                if (code == 400 || code == 401 || code == 403) {
+                    callback.onSessionExpired(message);
                 } else {
-                    callback.onError(AuthErrorParser.parse(response, "Không làm mới được phiên đăng nhập"));
+                    callback.onNetworkError(message);
                 }
             }
 
             @Override
             public void onFailure(@NonNull Call<AuthResponse> call, @NonNull Throwable t) {
-                callback.onError(t.getMessage() != null ? t.getMessage() : "Lỗi kết nối mạng");
+                callback.onNetworkError(t.getMessage() != null ? t.getMessage() : "Lỗi kết nối mạng");
             }
         });
     }

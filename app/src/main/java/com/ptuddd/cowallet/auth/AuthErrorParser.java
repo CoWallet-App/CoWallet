@@ -53,6 +53,11 @@ public final class AuthErrorParser {
         if (lower.contains("user already registered") || lower.contains("already been registered")) {
             return "Gmail này đã được đăng ký tài khoản";
         }
+        if (lower.contains("invalid refresh token")
+                || lower.contains("refresh_token_not_found")
+                || lower.contains("invalid_grant")) {
+            return "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại";
+        }
         if (lower.contains("token has expired") || lower.contains("otp_expired") || lower.contains("invalid token")) {
             return "Mã xác nhận không đúng hoặc đã hết hạn";
         }

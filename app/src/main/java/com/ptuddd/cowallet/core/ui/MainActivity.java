@@ -2,6 +2,7 @@ package com.ptuddd.cowallet.core.ui;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.fragment.app.Fragment;
@@ -12,7 +13,6 @@ import com.ptuddd.cowallet.auth.login.LoginActivity;
 import com.ptuddd.cowallet.auth.login.LoginRepository;
 import com.ptuddd.cowallet.core.config.SupabaseConfig;
 import com.ptuddd.cowallet.core.model.AuthResponse;
-import com.ptuddd.cowallet.core.network.ResultCallback;
 import com.ptuddd.cowallet.core.session.SessionManager;
 import com.ptuddd.cowallet.dashboard.DashboardFragment;
 import com.ptuddd.cowallet.databinding.ActivityMainBinding;
@@ -38,7 +38,7 @@ public class MainActivity extends AppCompatActivity {
         binding = ActivityMainBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
 
-        if (SupabaseConfig.isConfigured() && session.isLoggedIn()) {
+        if (savedInstanceState == null && SupabaseConfig.isConfigured() && session.isLoggedIn()) {
             refreshSessionSilently();
         }
 
@@ -50,13 +50,26 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void refreshSessionSilently() {
-        new LoginRepository(this).refreshSession(new ResultCallback<AuthResponse>() {
+        new LoginRepository(this).refreshSessionWithStatus(new LoginRepository.SessionRefreshCallback() {
             @Override
             public void onSuccess(AuthResponse data) {
             }
 
             @Override
-            public void onError(String message) {
+            public void onSessionExpired(String message) {
+                SessionManager.getInstance(MainActivity.this).clearSession();
+                if (!isFinishing() && !isDestroyed()) {
+                    Toast.makeText(MainActivity.this, R.string.m1_session_expired, Toast.LENGTH_LONG).show();
+                    Intent intent = new Intent(MainActivity.this, LoginActivity.class);
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                    startActivity(intent);
+                    finish();
+                }
+            }
+
+            @Override
+            public void onNetworkError(String message) {
+                // Giữ nguyên phiên khi mất mạng tạm thời
             }
         });
     }

@@ -8,6 +8,7 @@ import com.ptuddd.cowallet.auth.AuthErrorParser;
 import com.ptuddd.cowallet.auth.AuthValidator;
 import com.ptuddd.cowallet.auth.GoogleOAuthHelper;
 import com.ptuddd.cowallet.core.model.SavingGoal;
+import com.ptuddd.cowallet.core.network.TokenAuthenticator;
 import com.ptuddd.cowallet.profile.ProfileValidator;
 import com.ptuddd.cowallet.saving_goal.SavingGoalIconStore;
 import com.ptuddd.cowallet.wallet.WalletUiHelper;
@@ -154,5 +155,26 @@ public class M1ValidatorTest {
         assertEquals(SavingGoalIconStore.ICON_HOME, SavingGoalIconStore.inferIconFromName("Tiền thuê nhà"));
         assertEquals(SavingGoalIconStore.ICON_VEHICLE, SavingGoalIconStore.inferIconFromName("Mua xe máy"));
         assertEquals(SavingGoalIconStore.ICON_PIGGY, SavingGoalIconStore.inferIconFromName("Quỹ dự phòng"));
+    }
+
+    @Test
+    public void tokenAuthenticator_filtersPathsAndExtractsBearerToken() {
+        assertTrue(TokenAuthenticator.shouldSkipAutoRefresh("/auth/v1/token"));
+        assertTrue(TokenAuthenticator.shouldSkipAutoRefresh("/auth/v1/signup"));
+        assertTrue(TokenAuthenticator.shouldSkipAutoRefresh("/auth/v1/logout"));
+        assertFalse(TokenAuthenticator.shouldSkipAutoRefresh("/rest/v1/wallets"));
+        assertFalse(TokenAuthenticator.shouldSkipAutoRefresh("/rest/v1/rpc/transfer_wallet"));
+        assertFalse(TokenAuthenticator.shouldSkipAutoRefresh("/storage/v1/object/avatars/u1/a.jpg"));
+        assertFalse(TokenAuthenticator.shouldSkipAutoRefresh("/auth/v1/user"));
+
+        assertEquals("abc.def.ghi", TokenAuthenticator.extractBearerToken("Bearer abc.def.ghi"));
+        assertEquals("xyz", TokenAuthenticator.extractBearerToken("bearer   xyz "));
+        assertEquals("", TokenAuthenticator.extractBearerToken("Basic 1234"));
+        assertEquals("", TokenAuthenticator.extractBearerToken(null));
+
+        assertEquals(
+                "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại",
+                AuthErrorParser.translateMessage("Invalid Refresh Token: Refresh Token Not Found")
+        );
     }
 }

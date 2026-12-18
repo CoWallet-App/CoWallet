@@ -40,6 +40,7 @@ public final class ApiClient {
                     SessionManager session = SessionManager.getInstance(context);
                     okHttpClient = new OkHttpClient.Builder()
                             .addInterceptor(new AuthInterceptor(session))
+                            .authenticator(new TokenAuthenticator(context, session))
                             .addInterceptor(logging)
                             .connectTimeout(20, TimeUnit.SECONDS)
                             .readTimeout(20, TimeUnit.SECONDS)
