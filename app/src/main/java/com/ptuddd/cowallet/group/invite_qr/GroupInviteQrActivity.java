@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 import android.os.Bundle;
 import android.text.TextUtils;
+import android.view.View;
 import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
@@ -17,7 +18,6 @@ import com.journeyapps.barcodescanner.BarcodeEncoder;
 import com.journeyapps.barcodescanner.ScanContract;
 import com.journeyapps.barcodescanner.ScanOptions;
 import com.ptuddd.cowallet.core.model.Group;
-import com.ptuddd.cowallet.core.session.SessionManager;
 import com.ptuddd.cowallet.databinding.ActivityGroupInviteQrBinding;
 import com.ptuddd.cowallet.group.list.GroupRepository;
 
@@ -25,8 +25,8 @@ public class GroupInviteQrActivity extends AppCompatActivity {
 
     private ActivityGroupInviteQrBinding binding;
     private GroupRepository repository;
-    private String inviteCode = "CW7X9Y";
-    private String groupName = "CoWallet Nhóm";
+    private String inviteCode = "";
+    private String groupName = "Tham gia nhóm";
 
     private final ActivityResultLauncher<ScanOptions> qrLauncher =
             registerForActivityResult(new ScanContract(), result -> {
@@ -47,14 +47,23 @@ public class GroupInviteQrActivity extends AppCompatActivity {
         setContentView(binding.getRoot());
 
         repository = new GroupRepository(this);
+        boolean joinOnly = getIntent().getBooleanExtra("join_only", false);
         String passedName = getIntent().getStringExtra("group_name");
         String passedCode = getIntent().getStringExtra("invite_code");
+
         if (!TextUtils.isEmpty(passedName)) groupName = passedName;
         if (!TextUtils.isEmpty(passedCode)) inviteCode = passedCode;
 
         binding.tvGroupName.setText(groupName);
-        binding.tvInviteCode.setText(inviteCode);
-        renderQrCode("COWALLET:" + inviteCode);
+        if (joinOnly || TextUtils.isEmpty(inviteCode)) {
+            binding.ivQrCode.setVisibility(View.GONE);
+            binding.tvInviteCode.setText("------");
+            binding.btnCopyCode.setEnabled(false);
+            binding.btnShareInvite.setVisibility(View.GONE);
+        } else {
+            binding.tvInviteCode.setText(inviteCode);
+            renderQrCode("COWALLET:" + inviteCode);
+        }
 
         binding.btnBack.setOnClickListener(v -> finish());
         binding.btnCopyCode.setOnClickListener(v -> {
@@ -100,10 +109,10 @@ public class GroupInviteQrActivity extends AppCompatActivity {
             Toast.makeText(this, "Vui lòng nhập mã mời", Toast.LENGTH_SHORT).show();
             return;
         }
-        String userId = SessionManager.getInstance(this).getUserId();
-        repository.joinGroupByCode(code, userId, new GroupRepository.RepoCallback<Group>() {
+        repository.joinGroupByCode(code, new GroupRepository.RepoCallback<Group>() {
             @Override
             public void onSuccess(Group data) {
+                if (isFinishing() || isDestroyed()) return;
                 Toast.makeText(GroupInviteQrActivity.this,
                         "Đã tham gia nhóm: " + data.name, Toast.LENGTH_SHORT).show();
                 finish();
@@ -111,6 +120,7 @@ public class GroupInviteQrActivity extends AppCompatActivity {
 
             @Override
             public void onError(String message) {
+                if (isFinishing() || isDestroyed()) return;
                 Toast.makeText(GroupInviteQrActivity.this, message, Toast.LENGTH_SHORT).show();
             }
         });

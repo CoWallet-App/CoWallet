@@ -1,5 +1,6 @@
 package com.ptuddd.cowallet.group.detail;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -11,13 +12,17 @@ import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.ptuddd.cowallet.core.model.GroupExpense;
+import com.ptuddd.cowallet.core.model.UserProfile;
 import com.ptuddd.cowallet.core.utils.NavConstants;
 import com.ptuddd.cowallet.databinding.FragmentGroupExpensesBinding;
+import com.ptuddd.cowallet.group.expense.GroupExpenseFormActivity;
 import com.ptuddd.cowallet.group.list.GroupRepository;
 
 import java.text.NumberFormat;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 public class GroupExpensesFragment extends Fragment {
 
@@ -46,24 +51,48 @@ public class GroupExpensesFragment extends Fragment {
         super.onViewCreated(view, savedInstanceState);
         groupId = getArguments() != null ? getArguments().getString(NavConstants.EXTRA_GROUP_ID) : null;
         repository = new GroupRepository(requireContext());
-        adapter = new GroupExpenseAdapter();
+        adapter = new GroupExpenseAdapter(expense -> {
+            Intent intent = new Intent(requireContext(), GroupExpenseFormActivity.class);
+            intent.putExtra(NavConstants.EXTRA_GROUP_ID, groupId);
+            intent.putExtra("expense_id", expense.id);
+            intent.putExtra("expense_title", expense.title);
+            intent.putExtra("expense_amount", expense.totalAmount);
+            intent.putExtra("expense_note", expense.note);
+            intent.putExtra("expense_date", expense.expenseDate);
+            startActivity(intent);
+        });
         binding.rvExpenses.setLayoutManager(new LinearLayoutManager(requireContext()));
         binding.rvExpenses.setAdapter(adapter);
         reload();
     }
 
     public void reload() {
-        if (groupId == null || !isAdded()) return;
+        if (groupId == null || !isAdded() || binding == null) return;
         repository.fetchGroupExpenses(groupId, new GroupRepository.RepoCallback<List<GroupExpense>>() {
             @Override
             public void onSuccess(List<GroupExpense> data) {
-                if (!isAdded()) return;
-                adapter.submitList(data);
+                if (!isAdded() || binding == null) return;
+                List<String> ids = new ArrayList<>();
                 long total = 0;
-                for (GroupExpense e : data) total += e.totalAmount;
-                NumberFormat nf = NumberFormat.getInstance(new Locale("vi", "VN"));
-                binding.tvExpenseSummary.setText("Tổng chi nhóm: " + nf.format(total) + " đ");
-                binding.tvEmptyExpenses.setVisibility(data.isEmpty() ? View.VISIBLE : View.GONE);
+                for (GroupExpense e : data) {
+                    total += e.totalAmount;
+                    ids.add(e.paidBy);
+                }
+                long finalTotal = total;
+                repository.fetchProfilesMap(ids, new GroupRepository.RepoCallback<Map<String, UserProfile>>() {
+                    @Override
+                    public void onSuccess(Map<String, UserProfile> profiles) {
+                        if (!isAdded() || binding == null) return;
+                        adapter.submitList(data, profiles);
+                        NumberFormat nf = NumberFormat.getInstance(new Locale("vi", "VN"));
+                        binding.tvExpenseSummary.setText("Tổng chi nhóm: " + nf.format(finalTotal) + " đ");
+                        binding.tvEmptyExpenses.setVisibility(data.isEmpty() ? View.VISIBLE : View.GONE);
+                    }
+
+                    @Override
+                    public void onError(String message) {
+                    }
+                });
             }
 
             @Override

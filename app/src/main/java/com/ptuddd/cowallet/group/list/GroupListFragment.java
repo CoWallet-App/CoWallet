@@ -16,6 +16,10 @@ import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.ptuddd.cowallet.core.model.Group;
+import com.ptuddd.cowallet.core.model.GroupExpense;
+import com.ptuddd.cowallet.core.model.GroupExpenseSplit;
+import com.ptuddd.cowallet.core.model.GroupMember;
+import com.ptuddd.cowallet.core.model.Settlement;
 import com.ptuddd.cowallet.core.session.SessionManager;
 import com.ptuddd.cowallet.core.utils.NavConstants;
 import com.ptuddd.cowallet.databinding.FragmentGroupListBinding;
@@ -23,9 +27,14 @@ import com.ptuddd.cowallet.group.debt.GroupDebtActivity;
 import com.ptuddd.cowallet.group.detail.GroupDetailActivity;
 import com.ptuddd.cowallet.group.invite_qr.GroupInviteQrActivity;
 
+import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Random;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 public class GroupListFragment extends Fragment {
 
@@ -33,6 +42,7 @@ public class GroupListFragment extends Fragment {
     private GroupRepository repository;
     private GroupAdapter adapter;
     private final List<Group> currentGroups = new ArrayList<>();
+    private final NumberFormat vndFormat = NumberFormat.getInstance(new Locale("vi", "VN"));
 
     @Nullable
     @Override
@@ -60,18 +70,10 @@ public class GroupListFragment extends Fragment {
         binding.btnCreateGroup.setOnClickListener(v -> showCreateGroupDialog());
         binding.btnJoinQr.setOnClickListener(v -> {
             Intent intent = new Intent(requireContext(), GroupInviteQrActivity.class);
+            intent.putExtra("join_only", true);
             startActivity(intent);
         });
-        binding.btnQuickSettle.setOnClickListener(v -> {
-            if (currentGroups.isEmpty()) {
-                Toast.makeText(requireContext(), "Chưa có nhóm nào để tối giản nợ", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            Group first = currentGroups.get(0);
-            Intent intent = new Intent(requireContext(), GroupDebtActivity.class);
-            intent.putExtra(NavConstants.EXTRA_GROUP_ID, first.id);
-            startActivity(intent);
-        });
+        binding.btnQuickSettle.setOnClickListener(v -> openSettlePicker());
 
         loadGroups();
     }
@@ -83,26 +85,109 @@ public class GroupListFragment extends Fragment {
     }
 
     private void loadGroups() {
+        if (binding == null) return;
         binding.swipeRefresh.setRefreshing(true);
         repository.fetchGroups(new GroupRepository.RepoCallback<List<Group>>() {
             @Override
             public void onSuccess(List<Group> data) {
-                if (!isAdded()) return;
+                if (!isAdded() || binding == null) return;
                 binding.swipeRefresh.setRefreshing(false);
                 currentGroups.clear();
                 if (data != null) currentGroups.addAll(data);
                 adapter.submitList(currentGroups);
                 binding.tvEmptyGroups.setVisibility(currentGroups.isEmpty() ? View.VISIBLE : View.GONE);
                 binding.rvGroups.setVisibility(currentGroups.isEmpty() ? View.GONE : View.VISIBLE);
+                calculateTotalNetBalance();
             }
 
             @Override
             public void onError(String message) {
-                if (!isAdded()) return;
+                if (!isAdded() || binding == null) return;
                 binding.swipeRefresh.setRefreshing(false);
                 Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show();
             }
         });
+    }
+
+    private void calculateTotalNetBalance() {
+        if (currentGroups.isEmpty() || !isAdded() || binding == null) {
+            if (binding != null) {
+                binding.tvNetGroupBalance.setText("+0 đ");
+                binding.tvNetBreakdown.setText("Bạn nhận: 0 đ  •  Bạn nợ: 0 đ");
+            }
+            return;
+        }
+        String myId = SessionManager.getInstance(requireContext()).getUserId();
+        AtomicLong totalReceive = new AtomicLong(0);
+        AtomicLong totalOwe = new AtomicLong(0);
+        AtomicInteger remaining = new AtomicInteger(currentGroups.size());
+
+        for (Group g : currentGroups) {
+            repository.fetchGroupMembers(g.id, new GroupRepository.RepoCallback<List<GroupMember>>() {
+                @Override
+                public void onSuccess(List<GroupMember> members) {
+                    repository.fetchGroupExpenses(g.id, new GroupRepository.RepoCallback<List<GroupExpense>>() {
+                        @Override
+                        public void onSuccess(List<GroupExpense> expenses) {
+                            repository.fetchGroupSplits(expenses, new GroupRepository.RepoCallback<List<GroupExpenseSplit>>() {
+                                @Override
+                                public void onSuccess(List<GroupExpenseSplit> splits) {
+                                    repository.fetchSettlements(g.id, new GroupRepository.RepoCallback<List<Settlement>>() {
+                                        @Override
+                                        public void onSuccess(List<Settlement> settlements) {
+                                            Map<String, Long> net = GroupRepository.computeNetBalances(members, expenses, splits, settlements);
+                                            long myNet = net.getOrDefault(myId, 0L);
+                                            if (myNet > 0) totalReceive.addAndGet(myNet);
+                                            else if (myNet < 0) totalOwe.addAndGet(-myNet);
+                                            if (remaining.decrementAndGet() == 0) updateBanner(totalReceive.get(), totalOwe.get());
+                                        }
+
+                                        @Override public void onError(String m) { if (remaining.decrementAndGet() == 0) updateBanner(totalReceive.get(), totalOwe.get()); }
+                                    });
+                                }
+
+                                @Override public void onError(String m) { if (remaining.decrementAndGet() == 0) updateBanner(totalReceive.get(), totalOwe.get()); }
+                            });
+                        }
+
+                        @Override public void onError(String m) { if (remaining.decrementAndGet() == 0) updateBanner(totalReceive.get(), totalOwe.get()); }
+                    });
+                }
+
+                @Override public void onError(String m) { if (remaining.decrementAndGet() == 0) updateBanner(totalReceive.get(), totalOwe.get()); }
+            });
+        }
+    }
+
+    private void updateBanner(long receive, long owe) {
+        if (!isAdded() || binding == null) return;
+        long net = receive - owe;
+        String prefix = net >= 0 ? "+" : "-";
+        binding.tvNetGroupBalance.setText(prefix + vndFormat.format(Math.abs(net)) + " đ");
+        binding.tvNetBreakdown.setText("Bạn nhận: " + vndFormat.format(receive) + " đ  •  Bạn nợ: " + vndFormat.format(owe) + " đ");
+    }
+
+    private void openSettlePicker() {
+        if (currentGroups.isEmpty()) {
+            Toast.makeText(requireContext(), "Chưa có nhóm nào để tối giản nợ", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (currentGroups.size() == 1) {
+            Intent intent = new Intent(requireContext(), GroupDebtActivity.class);
+            intent.putExtra(NavConstants.EXTRA_GROUP_ID, currentGroups.get(0).id);
+            startActivity(intent);
+            return;
+        }
+        String[] names = new String[currentGroups.size()];
+        for (int i = 0; i < currentGroups.size(); i++) names[i] = currentGroups.get(i).name;
+        new AlertDialog.Builder(requireContext())
+                .setTitle("Chọn nhóm để tối giản nợ")
+                .setItems(names, (d, which) -> {
+                    Intent intent = new Intent(requireContext(), GroupDebtActivity.class);
+                    intent.putExtra(NavConstants.EXTRA_GROUP_ID, currentGroups.get(which).id);
+                    startActivity(intent);
+                })
+                .show();
     }
 
     private void showCreateGroupDialog() {

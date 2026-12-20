@@ -7,18 +7,25 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.ptuddd.cowallet.core.model.GroupMember;
+import com.ptuddd.cowallet.core.model.UserProfile;
 import com.ptuddd.cowallet.databinding.ItemGroupMemberBinding;
+import com.ptuddd.cowallet.group.list.GroupRepository;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class GroupMemberAdapter extends RecyclerView.Adapter<GroupMemberAdapter.ViewHolder> {
 
     private final List<GroupMember> items = new ArrayList<>();
+    private final Map<String, UserProfile> profiles = new HashMap<>();
 
-    public void submitList(List<GroupMember> list) {
+    public void submitList(List<GroupMember> list, Map<String, UserProfile> profileMap) {
         items.clear();
         if (list != null) items.addAll(list);
+        profiles.clear();
+        if (profileMap != null) profiles.putAll(profileMap);
         notifyDataSetChanged();
     }
 
@@ -33,10 +40,16 @@ public class GroupMemberAdapter extends RecyclerView.Adapter<GroupMemberAdapter.
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         GroupMember m = items.get(position);
-        String shortId = m.userId != null && m.userId.length() > 8 ? m.userId.substring(0, 8) : m.userId;
-        holder.binding.tvMemberName.setText("Thành viên " + shortId);
-        holder.binding.tvMemberRole.setText(m.role != null ? m.role : "member");
-        holder.binding.tvMemberBank.setText("Đã tham gia nhóm");
+        holder.binding.tvMemberName.setText(GroupRepository.displayName(profiles, m.userId));
+        holder.binding.tvMemberRole.setText(m.role != null ? m.role : "MEMBER");
+
+        UserProfile p = profiles.get(m.userId);
+        if (p != null && p.bankAccountNo != null && !p.bankAccountNo.trim().isEmpty()) {
+            String bank = p.bankName != null ? p.bankName + " • " : "";
+            holder.binding.tvMemberBank.setText(bank + p.bankAccountNo);
+        } else {
+            holder.binding.tvMemberBank.setText("Chưa cập nhật STK");
+        }
     }
 
     @Override
