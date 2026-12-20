@@ -78,7 +78,18 @@
         <!-- Khai báo AddTransactionActivity, CategoryActivity, CalendarActivity... tại đây -->
 
         <!-- ========== M3 ACTIVITIES (TV3: group/) ========== -->
-        <!-- Khai báo GroupDetailActivity, AddGroupExpenseActivity, QrScanActivity... tại đây -->
+        <activity
+            android:name=".group.invite_qr.GroupInviteQrActivity"
+            android:exported="false" />
+        <activity
+            android:name=".group.detail.GroupDetailActivity"
+            android:exported="false" />
+        <activity
+            android:name=".group.expense.GroupExpenseFormActivity"
+            android:exported="false" />
+        <activity
+            android:name=".group.debt.GroupDebtActivity"
+            android:exported="false" />
 
         <!-- ========== M4 ACTIVITIES (TV4: budget/, analytics/, utility/) ========== -->
         <!-- Khai báo BudgetFormActivity, ExportReportActivity, ReminderSettingsActivity... tại đây -->

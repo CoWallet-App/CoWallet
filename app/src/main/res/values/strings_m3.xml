@@ -1,6 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Chuỗi riêng của Module 3 (TV3: Quỹ Nhóm & Chia tiền Realtime) -->
-    <string name="m3_title_groups">Quỹ nhóm &amp; Chia tiền</string>
-    <string name="m3_subtitle_groups">TV3 triển khai: Tạo/Tham gia nhóm (mã mời/QR), Khoản chi Realtime, Tối giản công nợ &amp; Settle Up</string>
+    <string name="m3_group_title">Quỹ Nhóm</string>
+    <string name="m3_create_group">+ Tạo nhóm</string>
+    <string name="m3_total_group_balance">Tổng công nợ nhóm</string>
+    <string name="m3_realtime_badge">Realtime</string>
+    <string name="m3_quick_settle">Tối giản nợ</string>
+    <string name="m3_join_qr_code">Quét QR / Nhập mã</string>
+    <string name="m3_group_list_section">DANH SÁCH NHÓM ĐANG THAM GIA</string>
+    <string name="m3_empty_groups">Bạn chưa tham gia nhóm nào.\nHãy tạo nhóm mới hoặc quét mã QR để tham gia!</string>
+    <string name="m3_back">Quay lại</string>
+    <string name="m3_invite_title">Mời vào nhóm</string>
+    <string name="m3_copy">Sao chép</string>
+    <string name="m3_invite_hint">Bạn bè quét mã QR hoặc nhập mã mời để vào nhóm</string>
+    <string name="m3_share_invite">CHIA SẺ LINK MỜI</string>
+    <string name="m3_open_qr_scanner">Mở camera quét QR tham gia nhóm</string>
+    <string name="m3_enter_invite_code">Nhập mã mời 6 ký tự</string>
+    <string name="m3_join">Tham gia</string>
+    <string name="m3_add_expense">+ Khoản chi</string>
+    <string name="m3_empty_expenses">Chưa có khoản chi chung nào.</string>
+    <string name="m3_open_settle_up">Tối giản nợ &amp; Thanh toán (Settle Up)</string>
+    <string name="m3_all_settled">Tất cả công nợ trong nhóm đã được thanh toán xong!</string>
+    <string name="m3_leave_group">Rời khỏi nhóm</string>
+    <string name="m3_add_expense_title">Thêm khoản chi chung</string>
+    <string name="m3_expense_name_hint">Tên khoản chi (vd: Tiền điện tháng 12)</string>
+    <string name="m3_expense_amount_hint">Số tiền (VNĐ)</string>
+    <string name="m3_paid_by_label">Người ứng trước</string>
+    <string name="m3_split_mode_label">Chế độ chia tiền</string>
+    <string name="m3_note_hint">Ghi chú (tùy chọn)</string>
+    <string name="m3_sync_to_personal">Tự động ghi phần chi của tôi vào sổ cá nhân</string>
+    <string name="m3_save_expense">LƯU KHOẢN CHI CHUNG</string>
+    <string name="m3_settle_up_title">Thanh toán &amp; Tối giản nợ</string>
+    <string name="m3_settle_up_btn">GẠCH NỢ (SETTLE UP)</string>
 </resources>
