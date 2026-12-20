@@ -98,5 +98,9 @@ public class MainActivity extends AppCompatActivity {
                     .commit();
             return true;
         });
+
+        binding.bottomNav.setOnItemReselectedListener(item -> {
+            // Giữ nguyên Fragment hiện tại khi bấm lại đúng tab đang mở
+        });
     }
 }

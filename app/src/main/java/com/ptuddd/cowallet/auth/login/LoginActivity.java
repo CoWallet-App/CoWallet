@@ -102,12 +102,18 @@ public class LoginActivity extends AppCompatActivity {
         repository.signIn(email, password, new ResultCallback<AuthResponse>() {
             @Override
             public void onSuccess(AuthResponse data) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
                 setLoading(false);
                 navigateToMain();
             }
 
             @Override
             public void onError(String message) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
                 setLoading(false);
                 if (AuthErrorParser.isEmailNotConfirmed(message)) {
                     showUnconfirmedEmailDialog(email);
@@ -146,12 +152,18 @@ public class LoginActivity extends AppCompatActivity {
         ResultCallback<AuthResponse> callback = new ResultCallback<AuthResponse>() {
             @Override
             public void onSuccess(AuthResponse auth) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
                 setLoading(false);
                 navigateToMain();
             }
 
             @Override
             public void onError(String message) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
                 setLoading(false);
                 Toast.makeText(LoginActivity.this, message, Toast.LENGTH_LONG).show();
             }
@@ -175,6 +187,9 @@ public class LoginActivity extends AppCompatActivity {
                     verifyOtpRepository.resendSignupOtp(email, new ResultCallback<Void>() {
                         @Override
                         public void onSuccess(Void unused) {
+                            if (isFinishing() || isDestroyed()) {
+                                return;
+                            }
                             setLoading(false);
                             Intent otpIntent = new Intent(LoginActivity.this, VerifyOtpActivity.class);
                             otpIntent.putExtra(VerifyOtpActivity.EXTRA_EMAIL, email);
@@ -183,6 +198,9 @@ public class LoginActivity extends AppCompatActivity {
 
                         @Override
                         public void onError(String message) {
+                            if (isFinishing() || isDestroyed()) {
+                                return;
+                            }
                             setLoading(false);
                             Toast.makeText(LoginActivity.this, message, Toast.LENGTH_LONG).show();
                         }

@@ -89,12 +89,15 @@ create trigger on_auth_user_created
     after insert on auth.users
     for each row execute function public.handle_new_user();
 
+revoke all on function public.handle_new_user() from public, anon, authenticated;
+
 -- 6. Row Level Security (dung (select auth.uid()) de toi uu initplan)
 alter table public.profiles enable row level security;
 alter table public.wallets enable row level security;
 alter table public.saving_goals enable row level security;
 
 -- profiles: moi thanh vien da dang nhap duoc doc profile (phuc vu M3 xem ten/STK nhom), chi chu so huu duoc sua
+drop policy if exists "profiles_select_all_auth" on public.profiles;
 drop policy if exists "profiles_select_authenticated" on public.profiles;
 drop policy if exists "profiles_select_own" on public.profiles;
 create policy "profiles_select_authenticated" on public.profiles

@@ -118,7 +118,7 @@ public class WalletFragment extends Fragment {
             @Override
             public void onGoalClick(SavingGoal goal) {
                 Intent intent = new Intent(requireContext(), SavingGoalFormActivity.class);
-                intent.putExtra(SavingGoalFormActivity.EXTRA_SAVING_GOAL_ID, goal.id);
+                intent.putExtra(NavConstants.EXTRA_SAVING_GOAL_ID, goal.id);
                 formLauncher.launch(intent);
             }
 

@@ -200,6 +200,9 @@ public class VerifyOtpActivity extends AppCompatActivity {
             forgotPasswordRepository.verifyRecoveryOtp(email, code, new ResultCallback<AuthResponse>() {
                 @Override
                 public void onSuccess(AuthResponse data) {
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
                     setLoading(false);
                     Intent resetIntent = new Intent(VerifyOtpActivity.this, ResetPasswordActivity.class);
                     resetIntent.putExtra(ResetPasswordActivity.EXTRA_EMAIL, email);
@@ -210,6 +213,9 @@ public class VerifyOtpActivity extends AppCompatActivity {
 
                 @Override
                 public void onError(String message) {
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
                     setLoading(false);
                     showOtpError(message);
                 }
@@ -220,6 +226,9 @@ public class VerifyOtpActivity extends AppCompatActivity {
         repository.verifySignupOtp(email, code, fullName, new ResultCallback<AuthResponse>() {
             @Override
             public void onSuccess(AuthResponse data) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
                 setLoading(false);
                 Toast.makeText(VerifyOtpActivity.this, R.string.m1_otp_verified_welcome, Toast.LENGTH_SHORT).show();
                 Intent intent = new Intent(VerifyOtpActivity.this, MainActivity.class);
@@ -230,6 +239,9 @@ public class VerifyOtpActivity extends AppCompatActivity {
 
             @Override
             public void onError(String message) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
                 setLoading(false);
                 showOtpError(message);
             }
@@ -249,6 +261,9 @@ public class VerifyOtpActivity extends AppCompatActivity {
         ResultCallback<Void> resendCallback = new ResultCallback<Void>() {
             @Override
             public void onSuccess(Void data) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
                 setLoading(false);
                 Toast.makeText(VerifyOtpActivity.this, R.string.m1_otp_resent, Toast.LENGTH_SHORT).show();
                 startResendCountdown();
@@ -256,6 +271,9 @@ public class VerifyOtpActivity extends AppCompatActivity {
 
             @Override
             public void onError(String message) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
                 setLoading(false);
                 showOtpError(message);
             }
