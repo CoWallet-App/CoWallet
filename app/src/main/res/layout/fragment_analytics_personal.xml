@@ -451,12 +451,12 @@
                     </LinearLayout>
 
                     <ImageView
-                        android:layout_width="74dp"
-                        android:layout_height="74dp"
+                        android:layout_width="78dp"
+                        android:layout_height="78dp"
                         android:layout_marginStart="8dp"
                         android:contentDescription="@string/app_name"
                         android:scaleType="fitCenter"
-                        android:src="@drawable/img_mascot_login" />
+                        android:src="@drawable/img_mascot_m4_group_cheer" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
@@ -671,11 +671,11 @@
                 android:paddingVertical="8dp">
 
                 <ImageView
-                    android:layout_width="76dp"
-                    android:layout_height="76dp"
+                    android:layout_width="82dp"
+                    android:layout_height="82dp"
                     android:contentDescription="@string/app_name"
                     android:scaleType="fitCenter"
-                    android:src="@drawable/img_mascot_login" />
+                    android:src="@drawable/img_mascot_m4_reminder_bell" />
 
                 <TextView
                     android:id="@+id/tvReminderTitle"

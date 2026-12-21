@@ -123,12 +123,12 @@
                     </LinearLayout>
 
                     <ImageView
-                        android:layout_width="76dp"
-                        android:layout_height="76dp"
+                        android:layout_width="78dp"
+                        android:layout_height="78dp"
                         android:layout_marginStart="8dp"
                         android:contentDescription="@string/app_name"
                         android:scaleType="fitCenter"
-                        android:src="@drawable/img_mascot_login" />
+                        android:src="@drawable/img_mascot_m3_group" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
