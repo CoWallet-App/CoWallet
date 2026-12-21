@@ -1,20 +1,26 @@
-
 package com.ptuddd.cowallet.analytics.personal_chart;
 
+import android.Manifest;
 import android.app.AlertDialog;
+import android.app.TimePickerDialog;
 import android.content.Context;
+import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.graphics.pdf.PdfDocument;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.text.InputType;
-import android.util.Log;
+import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -26,22 +32,26 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 
 import com.github.mikephil.charting.data.BarEntry;
 import com.github.mikephil.charting.data.PieEntry;
 import com.ptuddd.cowallet.R;
+import com.ptuddd.cowallet.analytics.reminder.ReminderScheduler;
 import com.ptuddd.cowallet.core.model.Budget;
 import com.ptuddd.cowallet.core.model.Category;
+import com.ptuddd.cowallet.core.model.Group;
 import com.ptuddd.cowallet.core.model.GroupExpense;
-import com.ptuddd.cowallet.core.model.Profile;
 import com.ptuddd.cowallet.core.model.Transaction;
+import com.ptuddd.cowallet.core.model.UserProfile;
 import com.ptuddd.cowallet.core.network.ResultCallback;
 import com.ptuddd.cowallet.databinding.FragmentAnalyticsPersonalBinding;
 
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
+import java.text.DecimalFormat;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -55,14 +65,11 @@ import java.util.TimeZone;
 
 public class AnalyticsFragment extends Fragment {
 
-    private static final String TAG = "M4_PERIOD";
-    private static final String GROUP_TAG = "M4_GROUP";
-    private static final String EXPORT_TAG = "M4_EXPORT";
-
     private FragmentAnalyticsPersonalBinding binding;
     private AnalyticsRepository repository;
 
     private final List<Transaction> transactions = new ArrayList<>();
+    private final List<Group> myGroups = new ArrayList<>();
     private final List<GroupExpense> groupExpenses = new ArrayList<>();
     private final List<Category> categories = new ArrayList<>();
     private final List<Budget> budgets = new ArrayList<>();
@@ -70,17 +77,22 @@ public class AnalyticsFragment extends Fragment {
 
     private final Map<String, String> memberNames = new HashMap<>();
     private final Map<String, Long> categoryTotals = new HashMap<>();
+    private final Map<String, Long> monthlyExpenseByCategory = new HashMap<>();
 
+    private String selectedTab = "personal";
     private String selectedPeriod = "month";
+    private String selectedGroupId = null;
 
     private int transactionRequestId = 0;
     private int groupRequestId = 0;
 
     private long totalIncome = 0;
     private long totalExpense = 0;
+    private boolean groupSpinnerReady = false;
 
     private ActivityResultLauncher<String> csvLauncher;
     private ActivityResultLauncher<String> pdfLauncher;
+    private ActivityResultLauncher<String> notificationPermissionLauncher;
 
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
@@ -89,17 +101,24 @@ public class AnalyticsFragment extends Fragment {
         csvLauncher = registerForActivityResult(
                 new ActivityResultContracts.CreateDocument("text/csv"),
                 uri -> {
-                    if (uri != null) {
-                        exportCsv(uri);
-                    }
+                    if (uri != null) exportCsv(uri);
                 }
         );
 
         pdfLauncher = registerForActivityResult(
                 new ActivityResultContracts.CreateDocument("application/pdf"),
                 uri -> {
-                    if (uri != null) {
-                        exportPdf(uri);
+                    if (uri != null) exportPdf(uri);
+                }
+        );
+
+        notificationPermissionLauncher = registerForActivityResult(
+                new ActivityResultContracts.RequestPermission(),
+                granted -> {
+                    if (!granted && isAdded()) {
+                        Toast.makeText(requireContext(),
+                                "Cần cấp quyền Thông báo để nhận nhắc nhở tự động.",
+                                Toast.LENGTH_SHORT).show();
                     }
                 }
         );
@@ -112,42 +131,40 @@ public class AnalyticsFragment extends Fragment {
             @Nullable ViewGroup container,
             @Nullable Bundle savedInstanceState
     ) {
-        binding = FragmentAnalyticsPersonalBinding.inflate(
-                inflater,
-                container,
-                false
-        );
-
+        binding = FragmentAnalyticsPersonalBinding.inflate(inflater, container, false);
         repository = new AnalyticsRepository(requireContext());
 
         setupTabs();
         setupPeriods();
         setupCharts();
         setupButtons();
-        setupExport();
+        setupBuiltInReminders();
 
         loadCategories();
+        loadMonthlySpendingForBudgets();
         loadTransactions();
         loadBudgets();
 
         return binding.getRoot();
     }
 
-    // =========================================
-    // CHUYỂN TAB
-    // =========================================
+    @Override
+    public void onDestroyView() {
+        super.onDestroyView();
+        binding = null;
+    }
 
     private void setupTabs() {
         binding.tabPersonal.setOnClickListener(v -> showContent("personal"));
         binding.tabGroup.setOnClickListener(v -> showContent("group"));
         binding.tabBudget.setOnClickListener(v -> showContent("budget"));
         binding.tabReminder.setOnClickListener(v -> showContent("reminder"));
-
         showContent("personal");
     }
 
     private void showContent(String tab) {
-        if (binding == null) return;
+        if (binding == null || !isAdded()) return;
+        selectedTab = tab;
 
         binding.layoutPersonal.setVisibility(View.GONE);
         binding.layoutGroup.setVisibility(View.GONE);
@@ -157,21 +174,16 @@ public class AnalyticsFragment extends Fragment {
         resetTabStyle();
 
         switch (tab) {
-            case "personal":
-                binding.layoutPersonal.setVisibility(View.VISIBLE);
-                selectTab(binding.tabPersonal);
-                loadTransactions();
-                break;
-
             case "group":
                 binding.layoutGroup.setVisibility(View.VISIBLE);
                 selectTab(binding.tabGroup);
-                loadGroupExpenses();
+                loadMyGroupsAndExpenses();
                 break;
 
             case "budget":
                 binding.layoutBudget.setVisibility(View.VISIBLE);
                 selectTab(binding.tabBudget);
+                loadMonthlySpendingForBudgets();
                 loadBudgets();
                 break;
 
@@ -180,731 +192,66 @@ public class AnalyticsFragment extends Fragment {
                 selectTab(binding.tabReminder);
                 loadReminders();
                 break;
+
+            case "personal":
+            default:
+                binding.layoutPersonal.setVisibility(View.VISIBLE);
+                selectTab(binding.tabPersonal);
+                loadTransactions();
+                break;
         }
     }
 
     private void resetTabStyle() {
-        binding.tabPersonal.setBackgroundResource(R.drawable.bg_analytics_tab);
-        binding.tabGroup.setBackgroundResource(R.drawable.bg_analytics_tab);
-        binding.tabBudget.setBackgroundResource(R.drawable.bg_analytics_tab);
-        binding.tabReminder.setBackgroundResource(R.drawable.bg_analytics_tab);
-
-        int inactiveColor = Color.parseColor("#A66B86");
-
-        binding.tabPersonal.setTextColor(inactiveColor);
-        binding.tabGroup.setTextColor(inactiveColor);
-        binding.tabBudget.setTextColor(inactiveColor);
-        binding.tabReminder.setTextColor(inactiveColor);
+        int inactiveColor = ContextCompat.getColor(requireContext(), R.color.cw_text_secondary);
+        TextView[] tabs = {binding.tabPersonal, binding.tabGroup, binding.tabBudget, binding.tabReminder};
+        for (TextView tab : tabs) {
+            tab.setBackground(null);
+            tab.setTextColor(inactiveColor);
+            tab.setTypeface(null, Typeface.NORMAL);
+        }
     }
 
     private void selectTab(TextView tab) {
         tab.setBackgroundResource(R.drawable.bg_analytics_tab_selected);
-        tab.setTextColor(Color.WHITE);
+        tab.setTextColor(ContextCompat.getColor(requireContext(), R.color.cw_on_primary));
+        tab.setTypeface(null, Typeface.BOLD);
     }
-
-    private void addMessage(LinearLayout container, String message) {
-        TextView textView = new TextView(requireContext());
-        textView.setText(message);
-        textView.setTextColor(Color.parseColor("#8491A5"));
-        textView.setTextSize(13);
-        textView.setPadding(0, 12, 0, 12);
-        container.addView(textView);
-    }
-
-    // =========================================
-    // XUẤT BÁO CÁO CSV / PDF
-    // =========================================
-
-    private void setupExport() {
-        binding.btnExportReport.setOnClickListener(v -> showExportDialog());
-    }
-
-    private void showExportDialog() {
-        if (!isAdded()) return;
-
-        String[] options = {
-                "Xuất báo cáo CSV",
-                "Xuất báo cáo PDF"
-        };
-
-        new AlertDialog.Builder(requireContext())
-                .setTitle("Xuất báo cáo")
-                .setItems(options, (dialog, which) -> {
-                    if (which == 0) {
-                        csvLauncher.launch("BaoCao_CoWallet.csv");
-                    } else if (which == 1) {
-                        pdfLauncher.launch("BaoCao_CoWallet.pdf");
-                    }
-                })
-                .setNegativeButton("Đóng", null)
-                .show();
-    }
-
-    private String getPeriodName() {
-        switch (selectedPeriod) {
-            case "week":
-                return "7 ngày gần đây";
-            case "year":
-                return "Năm nay";
-            default:
-                return "Tháng này";
-        }
-    }
-
-    private String csvEscape(String value) {
-        if (value == null) return "";
-
-        return "\"" + value.replace("\"", "\"\"") + "\"";
-    }
-
-    private void exportCsv(Uri uri) {
-        if (!isAdded() || uri == null) return;
-
-        try (OutputStream outputStream =
-                     requireContext().getContentResolver().openOutputStream(uri);
-             OutputStreamWriter writer = new OutputStreamWriter(
-                     outputStream,
-                     StandardCharsets.UTF_8
-             )) {
-
-            if (outputStream == null) {
-                showError("Không thể mở file để ghi dữ liệu.");
-                return;
-            }
-
-            // BOM để Excel đọc tiếng Việt UTF-8.
-            writer.write('\uFEFF');
-
-            writer.write(csvEscape("BAO CAO TAI CHINH COWALLET"));
-            writer.write("\n");
-
-            writer.write(csvEscape("Kỳ thống kê"));
-            writer.write(",");
-            writer.write(csvEscape(getPeriodName()));
-            writer.write("\n\n");
-
-            writer.write(csvEscape("Tổng thu"));
-            writer.write(",");
-            writer.write(String.valueOf(totalIncome));
-            writer.write("\n");
-
-            writer.write(csvEscape("Tổng chi"));
-            writer.write(",");
-            writer.write(String.valueOf(totalExpense));
-            writer.write("\n");
-
-            writer.write(csvEscape("Số dư"));
-            writer.write(",");
-            writer.write(String.valueOf(totalIncome - totalExpense));
-            writer.write("\n\n");
-
-            writer.write(csvEscape("THỐNG KÊ CHI TIÊU THEO DANH MỤC"));
-            writer.write("\n");
-
-            writer.write(csvEscape("Danh mục"));
-            writer.write(",");
-            writer.write(csvEscape("Số tiền (VNĐ)"));
-            writer.write("\n");
-
-            for (Map.Entry<String, Long> entry : categoryTotals.entrySet()) {
-                writer.write(csvEscape(getCategoryName(entry.getKey())));
-                writer.write(",");
-                writer.write(String.valueOf(entry.getValue()));
-                writer.write("\n");
-            }
-
-            writer.write("\n");
-            writer.write(csvEscape("Tổng số giao dịch"));
-            writer.write(",");
-            writer.write(String.valueOf(transactions.size()));
-            writer.write("\n");
-
-            writer.flush();
-
-            Toast.makeText(
-                    requireContext(),
-                    "Xuất báo cáo CSV thành công!",
-                    Toast.LENGTH_LONG
-            ).show();
-
-            Log.d(EXPORT_TAG, "Đã xuất CSV: " + uri);
-
-        } catch (Exception e) {
-            Log.e(EXPORT_TAG, "Lỗi xuất CSV", e);
-            showError("Xuất CSV thất bại: " + e.getMessage());
-        }
-    }
-
-    private void exportPdf(Uri uri) {
-        if (!isAdded() || uri == null) return;
-
-        PdfDocument document = new PdfDocument();
-
-        try {
-            PdfDocument.PageInfo pageInfo =
-                    new PdfDocument.PageInfo.Builder(
-                            595,
-                            842,
-                            1
-                    ).create();
-
-            PdfDocument.Page page = document.startPage(pageInfo);
-
-            Canvas canvas = page.getCanvas();
-
-            Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-
-            paint.setColor(Color.BLACK);
-            paint.setTextSize(22);
-            paint.setTypeface(Typeface.create(
-                    Typeface.DEFAULT,
-                    Typeface.BOLD
-            ));
-
-            canvas.drawText("BAO CAO TAI CHINH", 40, 55, paint);
-
-            paint.setTextSize(13);
-            paint.setTypeface(Typeface.DEFAULT);
-
-            canvas.drawText("CoWallet - Quan ly tai chinh", 40, 85, paint);
-            canvas.drawText(
-                    "Ky thong ke: " + getPeriodName(),
-                    40,
-                    115,
-                    paint
-            );
-
-            String date = new SimpleDateFormat(
-                    "dd/MM/yyyy HH:mm",
-                    Locale.getDefault()
-            ).format(new Date());
-
-            canvas.drawText("Ngay xuat: " + date, 40, 140, paint);
-
-            paint.setStrokeWidth(1);
-            canvas.drawLine(40, 160, 555, 160, paint);
-
-            paint.setTypeface(Typeface.create(
-                    Typeface.DEFAULT,
-                    Typeface.BOLD
-            ));
-
-            paint.setTextSize(16);
-
-            canvas.drawText("TONG QUAN TAI CHINH", 40, 195, paint);
-
-            paint.setTypeface(Typeface.DEFAULT);
-            paint.setTextSize(14);
-
-            canvas.drawText(
-                    "Tong thu: " + formatMoney(totalIncome),
-                    50,
-                    230,
-                    paint
-            );
-
-            canvas.drawText(
-                    "Tong chi: " + formatMoney(totalExpense),
-                    50,
-                    260,
-                    paint
-            );
-
-            canvas.drawText(
-                    "So du: " + formatMoney(totalIncome - totalExpense),
-                    50,
-                    290,
-                    paint
-            );
-
-            canvas.drawText(
-                    "Tong so giao dich: " + transactions.size(),
-                    50,
-                    320,
-                    paint
-            );
-
-            paint.setStrokeWidth(1);
-            canvas.drawLine(40, 345, 555, 345, paint);
-
-            paint.setTypeface(Typeface.create(
-                    Typeface.DEFAULT,
-                    Typeface.BOLD
-            ));
-
-            paint.setTextSize(16);
-
-            canvas.drawText(
-                    "CHI TIET CHI TIEU THEO DANH MUC",
-                    40,
-                    380,
-                    paint
-            );
-
-            paint.setTypeface(Typeface.DEFAULT);
-            paint.setTextSize(13);
-
-            int y = 415;
-
-            if (categoryTotals.isEmpty()) {
-                canvas.drawText(
-                        "Chua co du lieu chi tieu.",
-                        50,
-                        y,
-                        paint
-                );
-                y += 25;
-
-            } else {
-                for (Map.Entry<String, Long> entry :
-                        categoryTotals.entrySet()) {
-
-                    String categoryName =
-                            getCategoryName(entry.getKey());
-
-                    String line = categoryName
-                            + ": "
-                            + formatMoney(entry.getValue());
-
-                    canvas.drawText(line, 50, y, paint);
-
-                    y += 25;
-
-                    // Không vẽ tràn khỏi trang PDF.
-                    if (y > 780) {
-                        canvas.drawText(
-                                "Xem them chi tiet trong file CSV.",
-                                50,
-                                800,
-                                paint
-                        );
-                        break;
-                    }
-                }
-            }
-
-            document.finishPage(page);
-
-            try (OutputStream outputStream =
-                         requireContext().getContentResolver()
-                                 .openOutputStream(uri)) {
-
-                if (outputStream == null) {
-                    showError("Không thể mở file PDF để ghi.");
-                    return;
-                }
-
-                document.writeTo(outputStream);
-                outputStream.flush();
-            }
-
-            Toast.makeText(
-                    requireContext(),
-                    "Xuất báo cáo PDF thành công!",
-                    Toast.LENGTH_LONG
-            ).show();
-
-            Log.d(EXPORT_TAG, "Đã xuất PDF: " + uri);
-
-        } catch (Exception e) {
-            Log.e(EXPORT_TAG, "Lỗi xuất PDF", e);
-            showError("Xuất PDF thất bại: " + e.getMessage());
-
-        } finally {
-            document.close();
-        }
-    }
-
-    // =========================================
-    // TẢI DỮ LIỆU CHI TIÊU NHÓM
-    // =========================================
-
-    private void loadGroupExpenses() {
-        if (repository == null || !isAdded() || binding == null) return;
-
-        final int requestId = ++groupRequestId;
-        final String periodAtRequest = selectedPeriod;
-
-        String[] range = AnalyticsDateHelper.getDateRange(periodAtRequest);
-
-        Log.d(GROUP_TAG, "Bắt đầu tải chi tiêu nhóm");
-        Log.d(GROUP_TAG, "Period = " + periodAtRequest);
-        Log.d(GROUP_TAG, "From = " + range[0]);
-        Log.d(GROUP_TAG, "To = " + range[1]);
-
-        repository.getGroupExpensesByRange(
-                range[0],
-                range[1],
-                new ResultCallback<List<GroupExpense>>() {
-                    @Override
-                    public void onSuccess(List<GroupExpense> result) {
-                        if (!isAdded() || binding == null) return;
-                        if (requestId != groupRequestId) return;
-                        if (!periodAtRequest.equals(selectedPeriod)) return;
-
-                        groupExpenses.clear();
-                        memberNames.clear();
-
-                        if (result != null) {
-                            groupExpenses.addAll(result);
-                        }
-
-                        Log.d(
-                                GROUP_TAG,
-                                "Số khoản chi nhóm = " + groupExpenses.size()
-                        );
-
-                        if (groupExpenses.isEmpty()) {
-                            renderGroupReport();
-                            return;
-                        }
-
-                        repository.getProfilesByIds(
-                                groupExpenses,
-                                new ResultCallback<List<Profile>>() {
-                                    @Override
-                                    public void onSuccess(List<Profile> profiles) {
-                                        if (!isAdded() || binding == null) return;
-                                        if (requestId != groupRequestId) return;
-                                        if (!periodAtRequest.equals(selectedPeriod)) return;
-
-                                        memberNames.clear();
-
-                                        if (profiles != null) {
-                                            for (Profile profile : profiles) {
-                                                if (profile == null
-                                                        || profile.id == null
-                                                        || profile.id.trim().isEmpty()) {
-                                                    continue;
-                                                }
-
-                                                String fullName = profile.fullName;
-
-                                                if (fullName == null
-                                                        || fullName.trim().isEmpty()) {
-                                                    fullName = "Thành viên";
-                                                }
-
-                                                memberNames.put(
-                                                        profile.id,
-                                                        fullName.trim()
-                                                );
-                                            }
-                                        }
-
-                                        Log.d(
-                                                GROUP_TAG,
-                                                "Số hồ sơ thành viên = " + memberNames.size()
-                                        );
-
-                                        renderGroupReport();
-                                    }
-
-                                    @Override
-                                    public void onError(String error) {
-                                        if (!isAdded() || binding == null) return;
-                                        if (requestId != groupRequestId) return;
-
-                                        Log.e(
-                                                GROUP_TAG,
-                                                "Không lấy được hồ sơ thành viên: " + error
-                                        );
-
-                                        renderGroupReport();
-                                    }
-                                }
-                        );
-                    }
-
-                    @Override
-                    public void onError(String error) {
-                        if (!isAdded() || binding == null) return;
-                        if (requestId != groupRequestId) return;
-
-                        Log.e(GROUP_TAG, "Lỗi tải dữ liệu nhóm: " + error);
-
-                        showError("Không tải được dữ liệu nhóm: " + error);
-                    }
-                }
-        );
-    }
-
-    // =========================================
-    // LẤY TÊN THÀNH VIÊN
-    // =========================================
-
-    private String getMemberName(String userId) {
-        if (userId == null || userId.trim().isEmpty()) {
-            return "Chưa xác định";
-        }
-
-        String fullName = memberNames.get(userId);
-
-        if (fullName != null && !fullName.trim().isEmpty()) {
-            return fullName.trim();
-        }
-
-        String shortId = userId.length() > 8
-                ? userId.substring(0, 8)
-                : userId;
-
-        return "Thành viên (" + shortId + ")";
-    }
-
-    // =========================================
-    // HIỂN THỊ BÁO CÁO NHÓM
-    // =========================================
-
-    private void renderGroupReport() {
-        if (binding == null || !isAdded()) return;
-
-        binding.groupExpenseContainer.removeAllViews();
-        binding.groupMemberContainer.removeAllViews();
-
-        long total = 0;
-
-        Map<String, Long> expenseByTitle = new LinkedHashMap<>();
-        Map<String, Long> expenseByMember = new LinkedHashMap<>();
-
-        for (GroupExpense expense : groupExpenses) {
-            if (expense == null) continue;
-
-            total += expense.totalAmount;
-
-            String title = expense.title;
-
-            if (title == null || title.trim().isEmpty()) {
-                title = "Khoản chi khác";
-            }
-
-            long oldTitleAmount = expenseByTitle.containsKey(title)
-                    ? expenseByTitle.get(title) : 0L;
-
-            expenseByTitle.put(
-                    title,
-                    oldTitleAmount + expense.totalAmount
-            );
-
-            String memberId = expense.paidBy;
-
-            if (memberId == null || memberId.trim().isEmpty()) {
-                memberId = "unknown";
-            }
-
-            long oldMemberAmount = expenseByMember.containsKey(memberId)
-                    ? expenseByMember.get(memberId) : 0L;
-
-            expenseByMember.put(
-                    memberId,
-                    oldMemberAmount + expense.totalAmount
-            );
-        }
-
-        binding.tvGroupExpense.setText(formatMoney(total));
-
-        if (groupExpenses.isEmpty()) {
-            AnalyticsChartHelper.setupPieChart(binding.groupPieChart);
-            binding.groupPieChart.clear();
-            binding.groupPieChart.invalidate();
-
-            addMessage(
-                    binding.groupExpenseContainer,
-                    "Chưa có khoản chi nhóm trong khoảng thời gian này."
-            );
-
-            addMessage(
-                    binding.groupMemberContainer,
-                    "Chưa có dữ liệu đóng góp thành viên."
-            );
-
-            return;
-        }
-
-        List<String> labels = new ArrayList<>();
-        List<Float> values = new ArrayList<>();
-
-        for (Map.Entry<String, Long> entry : expenseByTitle.entrySet()) {
-            labels.add(entry.getKey());
-            values.add(entry.getValue().floatValue());
-        }
-
-        List<PieEntry> pieEntries =
-                AnalyticsChartHelper.createPieEntries(labels, values);
-
-        AnalyticsChartHelper.showPieChart(
-                binding.groupPieChart,
-                pieEntries
-        );
-
-        for (GroupExpense expense : groupExpenses) {
-            if (expense == null) continue;
-
-            TextView item = new TextView(requireContext());
-
-            String title = expense.title == null
-                    ? "Khoản chi nhóm"
-                    : expense.title;
-
-            String memberName = getMemberName(expense.paidBy);
-
-            String expenseDate = expense.expenseDate == null
-                    ? ""
-                    : expense.expenseDate;
-
-            item.setText(
-                    title
-                            + "\nSố tiền: " + formatMoney(expense.totalAmount)
-                            + "\nNgười thanh toán: " + memberName
-                            + "\nNgày: " + expenseDate
-            );
-
-            item.setTextColor(Color.parseColor("#344054"));
-            item.setTextSize(14);
-            item.setPadding(16, 16, 16, 16);
-
-            binding.groupExpenseContainer.addView(item);
-        }
-
-        for (Map.Entry<String, Long> entry : expenseByMember.entrySet()) {
-            TextView item = new TextView(requireContext());
-
-            String memberName;
-
-            if ("unknown".equals(entry.getKey())) {
-                memberName = "Chưa xác định";
-            } else {
-                memberName = getMemberName(entry.getKey());
-            }
-
-            item.setText(
-                    "Thành viên: " + memberName
-                            + "\nĐã thanh toán: "
-                            + formatMoney(entry.getValue())
-            );
-
-            item.setTextColor(Color.parseColor("#344054"));
-            item.setTextSize(14);
-            item.setPadding(16, 16, 16, 16);
-
-            binding.groupMemberContainer.addView(item);
-        }
-
-        Log.d(GROUP_TAG, "Tổng chi nhóm = " + total);
-    }
-
-    // =========================================
-    // CHỌN THỜI GIAN
-    // =========================================
 
     private void setupPeriods() {
-        if (binding == null) return;
-
-        binding.rgPeriod.check(binding.rbMonth.getId());
-
-        binding.rgPeriod.setOnCheckedChangeListener((group, checkedId) -> {
-            if (checkedId == binding.rbWeek.getId()) {
-                changePeriod("week");
-            } else if (checkedId == binding.rbMonth.getId()) {
-                changePeriod("month");
-            } else if (checkedId == binding.rbYear.getId()) {
-                changePeriod("year");
-            }
-        });
-
-        binding.rbWeek.setOnClickListener(v -> {
-            if (binding != null) {
-                binding.rgPeriod.check(binding.rbWeek.getId());
-            }
-        });
-
-        binding.rbMonth.setOnClickListener(v -> {
-            if (binding != null) {
-                binding.rgPeriod.check(binding.rbMonth.getId());
-            }
-        });
-
-        binding.rbYear.setOnClickListener(v -> {
-            if (binding != null) {
-                binding.rgPeriod.check(binding.rbYear.getId());
-            }
-        });
-
+        binding.rbWeek.setOnClickListener(v -> changePeriod("week"));
+        binding.rbMonth.setOnClickListener(v -> changePeriod("month"));
+        binding.rbYear.setOnClickListener(v -> changePeriod("year"));
         updatePeriodStyle();
     }
 
     private void changePeriod(String period) {
-        if (binding == null || !isAdded()) return;
-
-        if (period.equals(selectedPeriod)) return;
-
         selectedPeriod = period;
-
         updatePeriodStyle();
-
-        if (binding.layoutGroup.getVisibility() == View.VISIBLE) {
+        loadTransactions();
+        if ("group".equals(selectedTab)) {
             loadGroupExpenses();
-        } else {
-            loadTransactions();
         }
     }
 
     private void updatePeriodStyle() {
-        if (binding == null) return;
+        if (binding == null || !isAdded()) return;
+        int activeText = ContextCompat.getColor(requireContext(), R.color.cw_on_primary);
+        int inactiveText = ContextCompat.getColor(requireContext(), R.color.cw_text_secondary);
 
-        int activeColor = Color.parseColor("#D45B91");
-        int inactiveColor = Color.parseColor("#A66B86");
-
-        binding.rbWeek.setTextColor(
-                selectedPeriod.equals("week") ? activeColor : inactiveColor
-        );
-
-        binding.rbMonth.setTextColor(
-                selectedPeriod.equals("month") ? activeColor : inactiveColor
-        );
-
-        binding.rbYear.setTextColor(
-                selectedPeriod.equals("year") ? activeColor : inactiveColor
-        );
-
-        binding.rbWeek.setTypeface(
-                null,
-                selectedPeriod.equals("week")
-                        ? Typeface.BOLD
-                        : Typeface.NORMAL
-        );
-
-        binding.rbMonth.setTypeface(
-                null,
-                selectedPeriod.equals("month")
-                        ? Typeface.BOLD
-                        : Typeface.NORMAL
-        );
-
-        binding.rbYear.setTypeface(
-                null,
-                selectedPeriod.equals("year")
-                        ? Typeface.BOLD
-                        : Typeface.NORMAL
-        );
-
-        switch (selectedPeriod) {
-            case "week":
-                binding.tvPeriodLabel.setText("7 ngày gần đây");
-                break;
-
-            case "month":
-                binding.tvPeriodLabel.setText("Tháng này");
-                break;
-
-            case "year":
-                binding.tvPeriodLabel.setText("Năm nay");
-                break;
+        TextView[] buttons = {binding.rbWeek, binding.rbMonth, binding.rbYear};
+        String[] keys = {"week", "month", "year"};
+        for (int i = 0; i < buttons.length; i++) {
+            boolean active = keys[i].equals(selectedPeriod);
+            buttons[i].setBackgroundResource(active ? R.drawable.bg_analytics_tab_selected : 0);
+            buttons[i].setTextColor(active ? activeText : inactiveText);
+            buttons[i].setTypeface(null, active ? Typeface.BOLD : Typeface.NORMAL);
         }
-    }
 
-    // =========================================
-    // BIỂU ĐỒ
-    // =========================================
+        String label = AnalyticsDateHelper.getPeriodLabel(selectedPeriod);
+        binding.tvPeriodLabel.setText(label);
+        binding.tvGroupPeriodSubtitle.setText("Kỳ: " + label);
+    }
 
     private void setupCharts() {
         AnalyticsChartHelper.setupPieChart(binding.pieChart);
@@ -912,42 +259,22 @@ public class AnalyticsFragment extends Fragment {
         AnalyticsChartHelper.setupPieChart(binding.groupPieChart);
     }
 
-    // =========================================
-    // CÁC NÚT CHỨC NĂNG
-    // =========================================
-
     private void setupButtons() {
-        binding.btnAddBudget.setOnClickListener(
-                v -> showBudgetDialog(null)
-        );
-
-        View btnAddReminder = binding.getRoot().findViewById(
-                R.id.btnAddReminder
-        );
-
-        if (btnAddReminder != null) {
-            btnAddReminder.setOnClickListener(
-                    v -> showAddReminderDialog()
-            );
-        }
+        binding.btnQuickExport.setOnClickListener(v -> showExportDialog());
+        binding.btnExportReport.setOnClickListener(v -> showExportDialog());
+        binding.btnAddBudget.setOnClickListener(v -> showBudgetDialog(null));
+        binding.btnAddReminder.setOnClickListener(v -> showAddReminderDialog());
     }
 
-    // =========================================
-    // TẢI DANH MỤC
-    // =========================================
+    // ==================== TAB 1: CÁ NHÂN ====================
 
     private void loadCategories() {
         repository.getCategories(new ResultCallback<List<Category>>() {
             @Override
             public void onSuccess(List<Category> result) {
                 if (!isAdded() || binding == null) return;
-
                 categories.clear();
-
-                if (result != null) {
-                    categories.addAll(result);
-                }
-
+                if (result != null) categories.addAll(result);
                 updateReport();
                 renderBudgets();
             }
@@ -959,197 +286,419 @@ public class AnalyticsFragment extends Fragment {
         });
     }
 
-    // =========================================
-    // TẢI GIAO DỊCH CÁ NHÂN
-    // =========================================
-
     private void loadTransactions() {
         if (repository == null || !isAdded() || binding == null) return;
+        final int reqId = ++transactionRequestId;
+        final String periodAtReq = selectedPeriod;
+        String[] range = AnalyticsDateHelper.getDateRange(periodAtReq);
 
-        final String periodAtRequest = selectedPeriod;
-        final int requestId = ++transactionRequestId;
+        repository.getTransactionsByRange(range[0], range[1], new ResultCallback<List<Transaction>>() {
+            @Override
+            public void onSuccess(List<Transaction> result) {
+                if (!isAdded() || binding == null) return;
+                if (reqId != transactionRequestId || !periodAtReq.equals(selectedPeriod)) return;
 
-        String[] range = AnalyticsDateHelper.getDateRange(periodAtRequest);
+                transactions.clear();
+                if (result != null) transactions.addAll(result);
+                updateReport();
+            }
 
-        Log.d(TAG, "--------------------------------");
-        Log.d(TAG, "Period = " + periodAtRequest);
-        Log.d(TAG, "From = " + range[0]);
-        Log.d(TAG, "To = " + range[1]);
-        Log.d(TAG, "Request ID = " + requestId);
-
-        repository.getTransactionsByRange(
-                range[0],
-                range[1],
-                new ResultCallback<List<Transaction>>() {
-                    @Override
-                    public void onSuccess(List<Transaction> result) {
-                        if (!isAdded() || binding == null) return;
-
-                        if (requestId != transactionRequestId) {
-                            Log.d(TAG, "Bỏ qua response cũ: " + requestId);
-                            return;
-                        }
-
-                        if (!periodAtRequest.equals(selectedPeriod)) {
-                            Log.d(TAG, "Kỳ đã thay đổi, bỏ qua response.");
-                            return;
-                        }
-
-                        transactions.clear();
-
-                        if (result != null) {
-                            transactions.addAll(result);
-                        }
-
-                        Log.d(
-                                TAG,
-                                "Period = " + periodAtRequest
-                                        + " | Transactions = "
-                                        + transactions.size()
-                        );
-
-                        updateReport();
-                    }
-
-                    @Override
-                    public void onError(String error) {
-                        if (!isAdded() || binding == null) return;
-
-                        if (requestId != transactionRequestId) return;
-
-                        showError("Không tải được giao dịch: " + error);
-                    }
-                }
-        );
+            @Override
+            public void onError(String error) {
+                if (!isAdded() || binding == null) return;
+                if (reqId != transactionRequestId) return;
+                showError("Không tải được giao dịch: " + error);
+            }
+        });
     }
 
-    // =========================================
-    // TÍNH TOÁN THU CHI CÁ NHÂN
-    // =========================================
+    private void loadMonthlySpendingForBudgets() {
+        if (repository == null || !isAdded()) return;
+        String[] monthRange = AnalyticsDateHelper.getDateRange("month");
+        repository.getTransactionsByRange(monthRange[0], monthRange[1], new ResultCallback<List<Transaction>>() {
+            @Override
+            public void onSuccess(List<Transaction> result) {
+                if (!isAdded() || binding == null) return;
+                monthlyExpenseByCategory.clear();
+                if (result != null) {
+                    for (Transaction tx : result) {
+                        if (tx == null || !"EXPENSE".equalsIgnoreCase(tx.type)) continue;
+                        String key = tx.categoryId != null && !tx.categoryId.trim().isEmpty() ? tx.categoryId : "other";
+                        long old = monthlyExpenseByCategory.containsKey(key) ? monthlyExpenseByCategory.get(key) : 0L;
+                        monthlyExpenseByCategory.put(key, old + Math.max(0L, tx.amount));
+                    }
+                }
+                renderBudgets();
+            }
+
+            @Override
+            public void onError(String error) {
+            }
+        });
+    }
 
     private void updateReport() {
-        if (binding == null) return;
+        if (binding == null || !isAdded()) return;
 
         totalIncome = 0;
         totalExpense = 0;
         categoryTotals.clear();
 
-        for (Transaction transaction : transactions) {
-            if (transaction == null) continue;
-
-            String type = transaction.type == null
-                    ? ""
-                    : transaction.type.toLowerCase(Locale.ROOT);
-
-            if (type.equals("income") || type.equals("thu")) {
-                totalIncome += transaction.amount;
-
-            } else if (type.equals("expense") || type.equals("chi")) {
-                totalExpense += transaction.amount;
-
-                if (transaction.categoryId != null) {
-                    long oldAmount = categoryTotals.containsKey(
-                            transaction.categoryId
-                    ) ? categoryTotals.get(transaction.categoryId) : 0L;
-
-                    categoryTotals.put(
-                            transaction.categoryId,
-                            oldAmount + transaction.amount
-                    );
-                }
+        for (Transaction tx : transactions) {
+            if (tx == null) continue;
+            long amount = Math.max(0L, tx.amount);
+            if ("INCOME".equalsIgnoreCase(tx.type)) {
+                totalIncome += amount;
+            } else if ("EXPENSE".equalsIgnoreCase(tx.type)) {
+                totalExpense += amount;
+                String key = tx.categoryId != null && !tx.categoryId.trim().isEmpty() ? tx.categoryId : "other";
+                long old = categoryTotals.containsKey(key) ? categoryTotals.get(key) : 0L;
+                categoryTotals.put(key, old + amount);
             }
         }
 
-        binding.tvIncome.setText(formatMoney(totalIncome));
-        binding.tvExpense.setText(formatMoney(totalExpense));
-        binding.tvBalance.setText(formatMoney(totalIncome - totalExpense));
+        long balance = totalIncome - totalExpense;
+        binding.tvIncome.setText("+" + formatMoney(totalIncome));
+        binding.tvExpense.setText("-" + formatMoney(totalExpense));
+        binding.tvBalance.setText((balance < 0 ? "-" : "") + formatMoney(Math.abs(balance)));
+        binding.tvBalance.setTextColor(ContextCompat.getColor(
+                requireContext(),
+                balance < 0 ? R.color.cw_expense : R.color.cw_text_primary
+        ));
 
         renderCharts();
-        renderBudgets();
     }
-
-    // =========================================
-    // HIỂN THỊ BIỂU ĐỒ CÁ NHÂN
-    // =========================================
 
     private void renderCharts() {
-        if (binding == null) return;
+        if (binding == null || !isAdded()) return;
 
-        List<String> categoryNames = new ArrayList<>();
-        List<Float> categoryAmounts = new ArrayList<>();
+        List<String> pieLabels = new ArrayList<>();
+        List<Float> pieValues = new ArrayList<>();
+        String topCategoryId = null;
+        long topAmount = 0;
 
         for (Map.Entry<String, Long> entry : categoryTotals.entrySet()) {
-            categoryNames.add(getCategoryName(entry.getKey()));
-            categoryAmounts.add(entry.getValue().floatValue());
-        }
-
-        List<PieEntry> pieEntries =
-                AnalyticsChartHelper.createPieEntries(
-                        categoryNames,
-                        categoryAmounts
-                );
-
-        AnalyticsChartHelper.showPieChart(
-                binding.pieChart,
-                pieEntries
-        );
-
-        List<Float> barValues = new ArrayList<>();
-        barValues.add((float) totalIncome);
-        barValues.add((float) totalExpense);
-
-        List<BarEntry> barEntries =
-                AnalyticsChartHelper.createBarEntries(barValues);
-
-        List<String> barLabels = new ArrayList<>();
-        barLabels.add("Thu");
-        barLabels.add("Chi");
-
-        AnalyticsChartHelper.showBarChart(
-                binding.barChart,
-                barEntries,
-                barLabels,
-                "Thu chi"
-        );
-    }
-
-    // =========================================
-    // TÌM TÊN DANH MỤC
-    // =========================================
-
-    private String getCategoryName(String categoryId) {
-        for (Category category : categories) {
-            if (category != null
-                    && category.id != null
-                    && category.id.equals(categoryId)) {
-
-                return category.name == null
-                        ? "Khác"
-                        : category.name;
+            if (entry.getValue() <= 0) continue;
+            pieLabels.add(getCategoryName(entry.getKey()));
+            pieValues.add(entry.getValue().floatValue());
+            if (entry.getValue() > topAmount) {
+                topAmount = entry.getValue();
+                topCategoryId = entry.getKey();
             }
         }
 
-        return "Khác";
+        List<PieEntry> pieEntries = AnalyticsChartHelper.createPieEntries(pieLabels, pieValues);
+        String center = totalExpense > 0 ? "Tổng chi\n" + formatMoney(totalExpense) : "Tổng chi\n0 đ";
+        AnalyticsChartHelper.showPieChart(binding.pieChart, pieEntries, center);
+
+        if (topCategoryId != null && totalExpense > 0) {
+            float pct = (topAmount * 100f) / totalExpense;
+            binding.tvTopCategory.setText(String.format(
+                    Locale.getDefault(),
+                    "Chi nhiều nhất: %s (%.0f%% • %s)",
+                    getCategoryName(topCategoryId), pct, formatMoney(topAmount)
+            ));
+        } else {
+            binding.tvTopCategory.setText("Chưa có dữ liệu chi tiêu trong kỳ");
+        }
+
+        List<BarEntry> barEntries = new ArrayList<>();
+        barEntries.add(new BarEntry(0f, totalIncome));
+        barEntries.add(new BarEntry(1f, totalExpense));
+        List<String> barLabels = new ArrayList<>();
+        barLabels.add("Thu nhập");
+        barLabels.add("Chi tiêu");
+        AnalyticsChartHelper.showBarChart(binding.barChart, barEntries, barLabels);
     }
 
-    // =========================================
-    // NGÂN SÁCH - TẢI DỮ LIỆU
-    // =========================================
+    private String getCategoryName(String categoryId) {
+        return AnalyticsBudgetHelper.findCategoryName(categories, categoryId);
+    }
+
+    // ==================== TAB 2: THỐNG KÊ NHÓM ====================
+
+    private void loadMyGroupsAndExpenses() {
+        if (repository == null || !isAdded() || binding == null) return;
+        repository.getMyGroups(new ResultCallback<List<Group>>() {
+            @Override
+            public void onSuccess(List<Group> result) {
+                if (!isAdded() || binding == null) return;
+                myGroups.clear();
+                if (result != null) myGroups.addAll(result);
+
+                List<String> labels = new ArrayList<>();
+                labels.add("Tất cả nhóm (" + myGroups.size() + ")");
+                int selectedIdx = 0;
+                for (int i = 0; i < myGroups.size(); i++) {
+                    Group g = myGroups.get(i);
+                    labels.add(g.name != null && !g.name.trim().isEmpty() ? g.name : "Nhóm");
+                    if (selectedGroupId != null && selectedGroupId.equals(g.id)) {
+                        selectedIdx = i + 1;
+                    }
+                }
+
+                groupSpinnerReady = false;
+                ArrayAdapter<String> adapter = new ArrayAdapter<>(
+                        requireContext(),
+                        android.R.layout.simple_spinner_item,
+                        labels
+                );
+                adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+                binding.spinnerGroupFilter.setAdapter(adapter);
+                binding.spinnerGroupFilter.setSelection(selectedIdx);
+                binding.spinnerGroupFilter.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+                    @Override
+                    public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                        if (!groupSpinnerReady) {
+                            groupSpinnerReady = true;
+                            return;
+                        }
+                        selectedGroupId = position == 0 ? null : myGroups.get(position - 1).id;
+                        loadGroupExpenses();
+                    }
+
+                    @Override
+                    public void onNothingSelected(AdapterView<?> parent) {
+                    }
+                });
+
+                loadGroupExpenses();
+            }
+
+            @Override
+            public void onError(String error) {
+                loadGroupExpenses();
+            }
+        });
+    }
+
+    private void loadGroupExpenses() {
+        if (repository == null || !isAdded() || binding == null) return;
+        final int reqId = ++groupRequestId;
+        final String periodAtReq = selectedPeriod;
+        String[] range = AnalyticsDateHelper.getDateRange(periodAtReq);
+
+        repository.getGroupExpensesByRange(selectedGroupId, range[0], range[1], new ResultCallback<List<GroupExpense>>() {
+            @Override
+            public void onSuccess(List<GroupExpense> result) {
+                if (!isAdded() || binding == null || reqId != groupRequestId) return;
+
+                groupExpenses.clear();
+                memberNames.clear();
+                if (result != null) groupExpenses.addAll(result);
+
+                if (groupExpenses.isEmpty()) {
+                    renderGroupReport();
+                    return;
+                }
+
+                repository.getProfilesByIds(groupExpenses, new ResultCallback<List<UserProfile>>() {
+                    @Override
+                    public void onSuccess(List<UserProfile> profiles) {
+                        if (!isAdded() || binding == null || reqId != groupRequestId) return;
+                        memberNames.clear();
+                        if (profiles != null) {
+                            for (UserProfile p : profiles) {
+                                if (p == null || p.id == null) continue;
+                                String name = p.fullName != null && !p.fullName.trim().isEmpty()
+                                        ? p.fullName.trim()
+                                        : (p.email != null ? p.email.split("@")[0] : "Thành viên");
+                                memberNames.put(p.id, name);
+                            }
+                        }
+                        renderGroupReport();
+                    }
+
+                    @Override
+                    public void onError(String error) {
+                        if (!isAdded() || binding == null || reqId != groupRequestId) return;
+                        renderGroupReport();
+                    }
+                });
+            }
+
+            @Override
+            public void onError(String error) {
+                if (!isAdded() || binding == null || reqId != groupRequestId) return;
+                showError("Không tải được dữ liệu nhóm: " + error);
+            }
+        });
+    }
+
+    private void renderGroupReport() {
+        if (binding == null || !isAdded()) return;
+        Context ctx = requireContext();
+
+        binding.groupExpenseContainer.removeAllViews();
+        binding.groupMemberContainer.removeAllViews();
+
+        long total = 0;
+        Map<String, Long> expenseByTitle = new LinkedHashMap<>();
+        Map<String, Long> expenseByMember = new LinkedHashMap<>();
+
+        for (GroupExpense e : groupExpenses) {
+            if (e == null) continue;
+            long amt = Math.max(0L, e.totalAmount);
+            total += amt;
+            String title = e.title != null && !e.title.trim().isEmpty() ? e.title.trim() : "Khoản chi nhóm";
+            expenseByTitle.put(title, (expenseByTitle.containsKey(title) ? expenseByTitle.get(title) : 0L) + amt);
+            String payer = e.paidBy != null && !e.paidBy.trim().isEmpty() ? e.paidBy : "unknown";
+            expenseByMember.put(payer, (expenseByMember.containsKey(payer) ? expenseByMember.get(payer) : 0L) + amt);
+        }
+
+        binding.tvGroupExpense.setText(formatMoney(total));
+
+        if (groupExpenses.isEmpty()) {
+            AnalyticsChartHelper.showPieChart(binding.groupPieChart, new ArrayList<>(), "0 đ");
+            addEmptyMessage(binding.groupMemberContainer, "Chưa có dữ liệu chi trả thành viên.");
+            addEmptyMessage(binding.groupExpenseContainer, "Chưa có khoản chi nhóm nào trong kỳ này.");
+            return;
+        }
+
+        List<String> labels = new ArrayList<>();
+        List<Float> values = new ArrayList<>();
+        for (Map.Entry<String, Long> entry : expenseByTitle.entrySet()) {
+            labels.add(entry.getKey());
+            values.add(entry.getValue().floatValue());
+        }
+        AnalyticsChartHelper.showPieChart(
+                binding.groupPieChart,
+                AnalyticsChartHelper.createPieEntries(labels, values),
+                "Tổng chi\n" + formatMoney(total)
+        );
+
+        // Render member contribution progress bars (matches mockup)
+        int textPrimary = ContextCompat.getColor(ctx, R.color.cw_text_primary);
+        int textSecondary = ContextCompat.getColor(ctx, R.color.cw_text_secondary);
+        int[] memberColors = {0xFF4A7EFF, 0xFFFFB800, 0xFFFF628B, 0xFF16A34A, 0xFF8B5CF6};
+        int colorIndex = 0;
+        String myUid = repository.getUserId();
+
+        for (Map.Entry<String, Long> entry : expenseByMember.entrySet()) {
+            String memberName = getMemberName(entry.getKey());
+            if (myUid != null && myUid.equals(entry.getKey())) {
+                memberName += " (Bạn)";
+            }
+            long amt = entry.getValue();
+            float pct = total > 0 ? (amt * 100f) / total : 0f;
+            int barColor = memberColors[colorIndex % memberColors.length];
+            colorIndex++;
+
+            LinearLayout row = new LinearLayout(ctx);
+            row.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+            );
+            rowParams.bottomMargin = dp(12);
+            row.setLayoutParams(rowParams);
+
+            LinearLayout labelRow = new LinearLayout(ctx);
+            labelRow.setOrientation(LinearLayout.HORIZONTAL);
+            TextView tvName = new TextView(ctx);
+            tvName.setText(memberName);
+            tvName.setTextColor(textPrimary);
+            tvName.setTextSize(13.5f);
+            tvName.setTypeface(null, Typeface.BOLD);
+            labelRow.addView(tvName, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+            TextView tvStat = new TextView(ctx);
+            tvStat.setText(String.format(Locale.getDefault(), "%.0f%% • %s", pct, formatMoney(amt)));
+            tvStat.setTextColor(textSecondary);
+            tvStat.setTextSize(12.5f);
+            labelRow.addView(tvStat);
+            row.addView(labelRow);
+
+            LinearLayout track = new LinearLayout(ctx);
+            track.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams trackParams = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    dp(7)
+            );
+            trackParams.topMargin = dp(6);
+            row.addView(track, trackParams);
+            AnalyticsBudgetHelper.renderProgressTrack(ctx, track, pct, barColor);
+
+            binding.groupMemberContainer.addView(row);
+        }
+
+        // Render formatted group expense cards
+        int surface = ContextCompat.getColor(ctx, R.color.cw_surface);
+        int outline = ContextCompat.getColor(ctx, R.color.cw_outline);
+        int secondaryBlue = ContextCompat.getColor(ctx, R.color.cw_secondary);
+
+        for (GroupExpense e : groupExpenses) {
+            if (e == null) continue;
+            LinearLayout card = new LinearLayout(ctx);
+            card.setOrientation(LinearLayout.HORIZONTAL);
+            card.setGravity(Gravity.CENTER_VERTICAL);
+            card.setPadding(dp(14), dp(12), dp(14), dp(12));
+
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(surface);
+            bg.setCornerRadius(dp(14));
+            bg.setStroke(dp(1), outline);
+            card.setBackground(bg);
+
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+            );
+            cp.bottomMargin = dp(8);
+            card.setLayoutParams(cp);
+
+            LinearLayout left = new LinearLayout(ctx);
+            left.setOrientation(LinearLayout.VERTICAL);
+            TextView tvTitle = new TextView(ctx);
+            tvTitle.setText(e.title != null && !e.title.trim().isEmpty() ? e.title : "Khoản chi nhóm");
+            tvTitle.setTextColor(textPrimary);
+            tvTitle.setTextSize(14f);
+            tvTitle.setTypeface(null, Typeface.BOLD);
+            left.addView(tvTitle);
+
+            TextView tvMeta = new TextView(ctx);
+            tvMeta.setText("Người ứng: " + getMemberName(e.paidBy) + " • " + formatDateShort(e.expenseDate));
+            tvMeta.setTextColor(textSecondary);
+            tvMeta.setTextSize(12f);
+            tvMeta.setPadding(0, dp(3), 0, 0);
+            left.addView(tvMeta);
+            card.addView(left, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+            TextView tvAmt = new TextView(ctx);
+            tvAmt.setText(formatMoney(e.totalAmount));
+            tvAmt.setTextColor(secondaryBlue);
+            tvAmt.setTextSize(14f);
+            tvAmt.setTypeface(null, Typeface.BOLD);
+            card.addView(tvAmt);
+
+            binding.groupExpenseContainer.addView(card);
+        }
+    }
+
+    private String getMemberName(String userId) {
+        if (userId == null || userId.trim().isEmpty() || "unknown".equals(userId)) {
+            return "Thành viên";
+        }
+        String name = memberNames.get(userId);
+        if (name != null && !name.isEmpty()) return name;
+        return userId.length() > 8 ? userId.substring(0, 8) : userId;
+    }
+
+    // ==================== TAB 3: NGÂN SÁCH THÁNG ====================
+
+    private String getCurrentMonthKey() {
+        return new SimpleDateFormat("yyyy-MM", Locale.US).format(new Date());
+    }
 
     private void loadBudgets() {
         if (repository == null || !isAdded()) return;
-
-        repository.getBudgets(new ResultCallback<List<Budget>>() {
+        String monthKey = getCurrentMonthKey();
+        repository.getBudgets(monthKey, new ResultCallback<List<Budget>>() {
             @Override
             public void onSuccess(List<Budget> result) {
                 if (!isAdded() || binding == null) return;
-
                 budgets.clear();
-
-                if (result != null) {
-                    budgets.addAll(result);
-                }
-
+                if (result != null) budgets.addAll(result);
                 renderBudgets();
             }
 
@@ -1160,21 +709,48 @@ public class AnalyticsFragment extends Fragment {
         });
     }
 
-    // =========================================
-    // NGÂN SÁCH - HIỂN THỊ
-    // =========================================
-
     private void renderBudgets() {
         if (binding == null || !isAdded()) return;
+        Context ctx = requireContext();
+        String monthKey = getCurrentMonthKey();
+        String monthLabel = new SimpleDateFormat("MM/yyyy", Locale.getDefault()).format(new Date());
+        binding.tvBudgetTitle.setText("Ngân sách " + monthLabel);
+        binding.tvBudgetSummaryMonth.setText("Tổng ngân sách T" + new SimpleDateFormat("MM", Locale.getDefault()).format(new Date()));
+
+        long totalLimit = 0;
+        long totalSpent = 0;
+        for (Budget b : budgets) {
+            if (b == null) continue;
+            long limit = Math.max(0L, b.limitAmount);
+            long spent = b.categoryId != null && monthlyExpenseByCategory.containsKey(b.categoryId)
+                    ? monthlyExpenseByCategory.get(b.categoryId)
+                    : 0L;
+            totalLimit += limit;
+            totalSpent += spent;
+
+            if (limit > 0) {
+                float pct = (spent * 100f) / limit;
+                ReminderScheduler.notifyBudgetAlertIfNeeded(ctx, monthKey, b.categoryId, getCategoryName(b.categoryId), pct);
+            }
+        }
+
+        float totalPct = totalLimit > 0 ? (totalSpent * 100f) / totalLimit : 0f;
+        int summaryColor = ContextCompat.getColor(
+                ctx,
+                totalPct >= 100f ? R.color.cw_expense : (totalPct >= 80f ? R.color.cw_gold : R.color.cw_income)
+        );
+        binding.tvBudgetSummaryAmount.setText(formatMoney(totalSpent) + " / " + formatMoney(totalLimit));
+        binding.tvBudgetSummaryAmount.setTextColor(summaryColor);
+        binding.tvBudgetSummaryPercent.setText(String.format(Locale.getDefault(), "(%.1f%%)", totalPct));
+        AnalyticsBudgetHelper.renderProgressTrack(ctx, binding.budgetSummaryProgressTrack, totalPct, summaryColor);
 
         AnalyticsBudgetHelper.renderBudgets(
-                requireContext(),
+                ctx,
                 binding.budgetContainer,
                 budgets,
                 categories,
-                categoryTotals,
+                monthlyExpenseByCategory,
                 new AnalyticsBudgetHelper.BudgetActionListener() {
-
                     @Override
                     public void onEdit(Budget budget) {
                         showBudgetDialog(budget);
@@ -1188,510 +764,530 @@ public class AnalyticsFragment extends Fragment {
         );
     }
 
-    // =========================================
-    // NGÂN SÁCH - THÊM / SỬA
-    // =========================================
-
-    private void showBudgetDialog(Budget editingBudget) {
+    private void showBudgetDialog(@Nullable Budget editingBudget) {
         if (!isAdded()) return;
 
-        if (categories.isEmpty()) {
-            showError("Chưa có danh mục. Vui lòng tải lại danh mục.");
+        List<Category> expenseCategories = new ArrayList<>();
+        for (Category c : categories) {
+            if (c != null && ("EXPENSE".equalsIgnoreCase(c.type) || (editingBudget != null && c.id != null && c.id.equals(editingBudget.categoryId)))) {
+                expenseCategories.add(c);
+            }
+        }
+        if (expenseCategories.isEmpty()) {
+            showError("Chưa có danh mục chi tiêu. Vui lòng thử lại.");
             loadCategories();
             return;
         }
 
-        Context context = requireContext();
-
-        LinearLayout layout = new LinearLayout(context);
+        Context ctx = requireContext();
+        LinearLayout layout = new LinearLayout(ctx);
         layout.setOrientation(LinearLayout.VERTICAL);
+        int pad = dp(20);
+        layout.setPadding(pad, pad, pad, pad);
 
-        int padding = (int) (
-                20 * getResources().getDisplayMetrics().density
-        );
+        TextView label = new TextView(ctx);
+        label.setText("Danh mục chi tiêu");
+        layout.addView(label);
 
-        layout.setPadding(padding, padding, padding, padding);
-
-        TextView categoryLabel = new TextView(context);
-        categoryLabel.setText("Chọn danh mục");
-        layout.addView(categoryLabel);
-
-        Spinner categorySpinner = new Spinner(context);
-
-        List<String> categoryNames = new ArrayList<>();
-        int selectedPosition = 0;
-
-        for (int i = 0; i < categories.size(); i++) {
-            Category category = categories.get(i);
-
-            categoryNames.add(
-                    category.name == null
-                            ? "Danh mục khác"
-                            : category.name
-            );
-
-            if (editingBudget != null
-                    && editingBudget.categoryId != null
-                    && editingBudget.categoryId.equals(category.id)) {
-                selectedPosition = i;
+        Spinner spinner = new Spinner(ctx);
+        List<String> names = new ArrayList<>();
+        int selectedPos = 0;
+        for (int i = 0; i < expenseCategories.size(); i++) {
+            Category c = expenseCategories.get(i);
+            names.add(c.name != null ? c.name : "Danh mục khác");
+            if (editingBudget != null && editingBudget.categoryId != null && editingBudget.categoryId.equals(c.id)) {
+                selectedPos = i;
             }
         }
-
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(
-                context,
-                android.R.layout.simple_spinner_item,
-                categoryNames
-        );
-
-        adapter.setDropDownViewResource(
-                android.R.layout.simple_spinner_dropdown_item
-        );
-
-        categorySpinner.setAdapter(adapter);
-        categorySpinner.setSelection(selectedPosition);
-        layout.addView(categorySpinner);
-
-        EditText amountInput = new EditText(context);
-        amountInput.setHint("Hạn mức ngân sách (VNĐ)");
-        amountInput.setInputType(InputType.TYPE_CLASS_NUMBER);
-
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(ctx, android.R.layout.simple_spinner_item, names);
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spinner.setAdapter(adapter);
+        spinner.setSelection(selectedPos);
         if (editingBudget != null) {
-            amountInput.setText(
-                    String.valueOf(editingBudget.limitAmount)
-            );
+            spinner.setEnabled(false);
         }
+        layout.addView(spinner);
 
+        EditText amountInput = new EditText(ctx);
+        amountInput.setHint("Hạn mức tháng (VNĐ)");
+        amountInput.setInputType(InputType.TYPE_CLASS_NUMBER);
+        if (editingBudget != null) {
+            amountInput.setText(String.valueOf(editingBudget.limitAmount));
+        }
         layout.addView(amountInput);
 
-        String dialogTitle = editingBudget == null
-                ? "Thêm ngân sách"
-                : "Chỉnh sửa ngân sách";
-
-        new AlertDialog.Builder(context)
-                .setTitle(dialogTitle)
+        new AlertDialog.Builder(ctx)
+                .setTitle(editingBudget == null ? "Đặt hạn mức ngân sách" : "Chỉnh sửa ngân sách")
                 .setView(layout)
                 .setNegativeButton("Hủy", null)
                 .setPositiveButton("Lưu", (dialog, which) -> {
-
-                    int position =
-                            categorySpinner.getSelectedItemPosition();
-
-                    if (position < 0 || position >= categories.size()) {
-                        showError("Vui lòng chọn danh mục.");
-                        return;
-                    }
-
-                    String amountText = amountInput.getText()
-                            .toString()
-                            .trim();
-
-                    if (amountText.isEmpty()) {
-                        showError("Vui lòng nhập hạn mức.");
-                        return;
-                    }
-
+                    int pos = spinner.getSelectedItemPosition();
+                    if (pos < 0 || pos >= expenseCategories.size()) return;
+                    String amtText = amountInput.getText().toString().trim();
                     long amount;
-
                     try {
-                        amount = Long.parseLong(amountText);
+                        amount = Long.parseLong(amtText);
                     } catch (NumberFormatException e) {
                         showError("Hạn mức không hợp lệ.");
                         return;
                     }
-
                     if (amount <= 0) {
                         showError("Hạn mức phải lớn hơn 0.");
                         return;
                     }
 
-                    Category selectedCategory = categories.get(position);
-
-                    if (selectedCategory.id == null
-                            || selectedCategory.id.trim().isEmpty()) {
-                        showError("Danh mục không có ID hợp lệ.");
-                        return;
+                    Category chosen = expenseCategories.get(pos);
+                    if (editingBudget == null) {
+                        for (Budget existing : budgets) {
+                            if (existing != null && chosen.id != null && chosen.id.equals(existing.categoryId)) {
+                                showError("Danh mục \"" + chosen.name + "\" đã có ngân sách tháng này. Hãy bấm Sửa.");
+                                return;
+                            }
+                        }
                     }
 
                     Map<String, Object> body = new HashMap<>();
-
-                    body.put("category_id", selectedCategory.id);
-                    body.put(
-                            "month_key",
-                            new SimpleDateFormat(
-                                    "yyyy-MM",
-                                    Locale.US
-                            ).format(new Date())
-                    );
+                    body.put("category_id", chosen.id);
+                    body.put("month_key", getCurrentMonthKey());
                     body.put("limit_amount", amount);
 
                     if (editingBudget == null) {
-                        createBudget(body);
+                        repository.createBudget(body, new ResultCallback<List<Budget>>() {
+                            @Override
+                            public void onSuccess(List<Budget> result) {
+                                if (!isAdded()) return;
+                                Toast.makeText(requireContext(), "Đã thêm ngân sách tháng.", Toast.LENGTH_SHORT).show();
+                                loadBudgets();
+                            }
+
+                            @Override
+                            public void onError(String error) {
+                                showError("Không thêm được ngân sách: " + error);
+                            }
+                        });
                     } else {
-                        updateBudget(editingBudget.id, body);
+                        repository.updateBudget(editingBudget.id, body, new ResultCallback<List<Budget>>() {
+                            @Override
+                            public void onSuccess(List<Budget> result) {
+                                if (!isAdded()) return;
+                                Toast.makeText(requireContext(), "Đã cập nhật ngân sách.", Toast.LENGTH_SHORT).show();
+                                loadBudgets();
+                            }
+
+                            @Override
+                            public void onError(String error) {
+                                showError("Không sửa được ngân sách: " + error);
+                            }
+                        });
                     }
                 })
                 .show();
-    }
-
-    private void createBudget(Map<String, Object> body) {
-        repository.createBudget(
-                body,
-                new ResultCallback<List<Budget>>() {
-                    @Override
-                    public void onSuccess(List<Budget> result) {
-                        if (!isAdded() || binding == null) return;
-
-                        Toast.makeText(
-                                requireContext(),
-                                "Đã thêm ngân sách.",
-                                Toast.LENGTH_SHORT
-                        ).show();
-
-                        loadBudgets();
-                    }
-
-                    @Override
-                    public void onError(String error) {
-                        showError("Không thêm được ngân sách: " + error);
-                    }
-                }
-        );
-    }
-
-    private void updateBudget(
-            String budgetId,
-            Map<String, Object> body
-    ) {
-        if (budgetId == null || budgetId.trim().isEmpty()) {
-            showError("Không tìm thấy ID ngân sách.");
-            return;
-        }
-
-        repository.updateBudget(
-                budgetId,
-                body,
-                new ResultCallback<List<Budget>>() {
-                    @Override
-                    public void onSuccess(List<Budget> result) {
-                        if (!isAdded() || binding == null) return;
-
-                        Toast.makeText(
-                                requireContext(),
-                                "Đã cập nhật ngân sách.",
-                                Toast.LENGTH_SHORT
-                        ).show();
-
-                        loadBudgets();
-                    }
-
-                    @Override
-                    public void onError(String error) {
-                        showError("Không sửa được ngân sách: " + error);
-                    }
-                }
-        );
     }
 
     private void confirmDeleteBudget(Budget budget) {
-        if (!isAdded() || budget == null) return;
-
+        if (!isAdded() || budget == null || budget.id == null) return;
         new AlertDialog.Builder(requireContext())
                 .setTitle("Xóa ngân sách")
-                .setMessage(
-                        "Bạn có chắc chắn muốn xóa ngân sách này?"
-                )
+                .setMessage("Bạn chắc chắn muốn xóa hạn mức mục \"" + getCategoryName(budget.categoryId) + "\"?")
                 .setNegativeButton("Hủy", null)
-                .setPositiveButton("Xóa", (dialog, which) -> {
-
-                    if (budget.id == null || budget.id.trim().isEmpty()) {
-                        showError("Không tìm thấy ID ngân sách.");
-                        return;
-                    }
-
-                    repository.deleteBudget(
-                            budget.id,
-                            new ResultCallback<Void>() {
-                                @Override
-                                public void onSuccess(Void result) {
-                                    if (!isAdded() || binding == null) return;
-
-                                    Toast.makeText(
-                                            requireContext(),
-                                            "Đã xóa ngân sách.",
-                                            Toast.LENGTH_SHORT
-                                    ).show();
-
-                                    loadBudgets();
-                                }
-
-                                @Override
-                                public void onError(String error) {
-                                    showError(
-                                            "Không xóa được ngân sách: " + error
-                                    );
-                                }
-                            }
-                    );
-                })
-                .show();
-    }
-
-    // =========================================
-    // THÊM NHẮC NHỞ
-    // =========================================
-
-    private void showAddReminderDialog() {
-        if (!isAdded()) return;
-
-        Context context = requireContext();
-
-        LinearLayout layout = new LinearLayout(context);
-        layout.setOrientation(LinearLayout.VERTICAL);
-
-        int padding = (int) (
-                20 * getResources().getDisplayMetrics().density
-        );
-
-        layout.setPadding(padding, padding, padding, padding);
-
-        EditText titleInput = new EditText(context);
-        titleInput.setHint("Tên nhắc nhở");
-
-        EditText timeInput = new EditText(context);
-        timeInput.setHint("Thời gian (ví dụ: 08:00)");
-
-        EditText descriptionInput = new EditText(context);
-        descriptionInput.setHint("Mô tả");
-
-        layout.addView(titleInput);
-        layout.addView(timeInput);
-        layout.addView(descriptionInput);
-
-        new AlertDialog.Builder(context)
-                .setTitle("Thêm nhắc nhở")
-                .setView(layout)
-                .setNegativeButton("Hủy", null)
-                .setPositiveButton("Lưu", (dialog, which) -> {
-
-                    String title = titleInput.getText()
-                            .toString()
-                            .trim();
-
-                    String time = timeInput.getText()
-                            .toString()
-                            .trim();
-
-                    String description = descriptionInput.getText()
-                            .toString()
-                            .trim();
-
-                    if (title.isEmpty() || time.isEmpty()) {
-                        Toast.makeText(
-                                context,
-                                "Vui lòng nhập tên và thời gian.",
-                                Toast.LENGTH_SHORT
-                        ).show();
-                        return;
-                    }
-
-                    String remindAt = convertTimeToIso(time);
-
-                    if (remindAt == null) {
-                        Toast.makeText(
-                                context,
-                                "Thời gian không hợp lệ. Hãy nhập dạng HH:mm, ví dụ 08:00.",
-                                Toast.LENGTH_LONG
-                        ).show();
-                        return;
-                    }
-
-                    repository.createReminder(
-                            title,
-                            description,
-                            remindAt,
-                            new ResultCallback<List<AnalyticsReminder>>() {
-                                @Override
-                                public void onSuccess(
-                                        List<AnalyticsReminder> result
-                                ) {
-                                    if (!isAdded() || binding == null) return;
-
-                                    Toast.makeText(
-                                            requireContext(),
-                                            "Đã lưu nhắc nhở lên Supabase.",
-                                            Toast.LENGTH_SHORT
-                                    ).show();
-
-                                    loadReminders();
-                                }
-
-                                @Override
-                                public void onError(String error) {
-                                    showError(
-                                            "Không thêm được nhắc nhở: " + error
-                                    );
-                                }
-                            }
-                    );
-                })
-                .show();
-    }
-
-    // =========================================
-    // CHUYỂN GIỜ THÀNH ISO 8601
-    // =========================================
-
-    private String convertTimeToIso(String time) {
-        try {
-            SimpleDateFormat inputFormat =
-                    new SimpleDateFormat("HH:mm", Locale.US);
-
-            inputFormat.setLenient(false);
-
-            Date parsedTime = inputFormat.parse(time);
-
-            if (parsedTime == null) return null;
-
-            Calendar selectedCalendar = Calendar.getInstance();
-            Calendar timeCalendar = Calendar.getInstance();
-
-            timeCalendar.setTime(parsedTime);
-
-            selectedCalendar.set(
-                    Calendar.HOUR_OF_DAY,
-                    timeCalendar.get(Calendar.HOUR_OF_DAY)
-            );
-
-            selectedCalendar.set(
-                    Calendar.MINUTE,
-                    timeCalendar.get(Calendar.MINUTE)
-            );
-
-            selectedCalendar.set(Calendar.SECOND, 0);
-            selectedCalendar.set(Calendar.MILLISECOND, 0);
-
-            SimpleDateFormat outputFormat =
-                    new SimpleDateFormat(
-                            "yyyy-MM-dd'T'HH:mm:ssXXX",
-                            Locale.US
-                    );
-
-            outputFormat.setTimeZone(TimeZone.getDefault());
-
-            return outputFormat.format(selectedCalendar.getTime());
-
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
-    // =========================================
-    // TẢI NHẮC NHỞ
-    // =========================================
-
-    private void loadReminders() {
-        if (repository == null || !isAdded() || binding == null) return;
-
-        repository.getReminders(
-                new ResultCallback<List<AnalyticsReminder>>() {
+                .setPositiveButton("Xóa", (d, w) -> repository.deleteBudget(budget.id, new ResultCallback<Void>() {
                     @Override
-                    public void onSuccess(List<AnalyticsReminder> result) {
-                        if (!isAdded() || binding == null) return;
-
-                        reminders.clear();
-
-                        if (result != null) {
-                            reminders.addAll(result);
-                        }
-
-                        renderReminders();
+                    public void onSuccess(Void result) {
+                        if (!isAdded()) return;
+                        Toast.makeText(requireContext(), "Đã xóa ngân sách.", Toast.LENGTH_SHORT).show();
+                        loadBudgets();
                     }
 
                     @Override
                     public void onError(String error) {
-                        showError("Không tải được nhắc nhở: " + error);
+                        showError("Không xóa được ngân sách: " + error);
                     }
-                }
-        );
+                }))
+                .show();
     }
 
-    // =========================================
-    // HIỂN THỊ VÀ XÓA NHẮC NHỞ
-    // =========================================
+    // ==================== TAB 4: NHẮC NHỞ TỰ ĐỘNG (WORKMANAGER) ====================
+
+    private void setupBuiltInReminders() {
+        Context ctx = requireContext();
+        int primary = ContextCompat.getColor(ctx, R.color.cw_primary);
+        int outline = ContextCompat.getColor(ctx, R.color.cw_outline);
+
+        boolean dailyOn = ReminderScheduler.isDailyReminderEnabled(ctx);
+        int hour = ReminderScheduler.getDailyHour(ctx);
+        int minute = ReminderScheduler.getDailyMinute(ctx);
+        binding.tvDailyReminderTime.setText(String.format(Locale.getDefault(), "%02d:%02d mỗi tối (chạm để đổi giờ)", hour, minute));
+        binding.switchDailyReminder.setChecked(dailyOn);
+        binding.switchDailyReminder.setTrackTintList(ColorStateList.valueOf(dailyOn ? primary : outline));
+
+        binding.llDailyReminderTime.setOnClickListener(v -> {
+            int curH = ReminderScheduler.getDailyHour(requireContext());
+            int curM = ReminderScheduler.getDailyMinute(requireContext());
+            new TimePickerDialog(requireContext(), (view, selectedHour, selectedMinute) -> {
+                boolean enabled = binding.switchDailyReminder.isChecked();
+                ReminderScheduler.setDailyReminder(requireContext(), enabled, selectedHour, selectedMinute);
+                binding.tvDailyReminderTime.setText(String.format(Locale.getDefault(),
+                        "%02d:%02d mỗi tối (chạm để đổi giờ)", selectedHour, selectedMinute));
+                Toast.makeText(requireContext(), "Đã cập nhật giờ nhắc hàng ngày.", Toast.LENGTH_SHORT).show();
+            }, curH, curM, true).show();
+        });
+
+        binding.switchDailyReminder.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            binding.switchDailyReminder.setTrackTintList(ColorStateList.valueOf(isChecked ? primary : outline));
+            if (isChecked) requestNotificationPermissionIfNeeded();
+            ReminderScheduler.setDailyReminder(
+                    requireContext(),
+                    isChecked,
+                    ReminderScheduler.getDailyHour(requireContext()),
+                    ReminderScheduler.getDailyMinute(requireContext())
+            );
+            Toast.makeText(requireContext(),
+                    isChecked ? "Đã bật nhắc ghi chép hàng ngày." : "Đã tắt nhắc ghi chép hàng ngày.",
+                    Toast.LENGTH_SHORT).show();
+        });
+
+        boolean budgetAlertOn = ReminderScheduler.isBudgetAlertEnabled(ctx);
+        binding.switchBudgetAlert.setChecked(budgetAlertOn);
+        binding.switchBudgetAlert.setTrackTintList(ColorStateList.valueOf(budgetAlertOn ? primary : outline));
+        binding.switchBudgetAlert.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            binding.switchBudgetAlert.setTrackTintList(ColorStateList.valueOf(isChecked ? primary : outline));
+            if (isChecked) requestNotificationPermissionIfNeeded();
+            ReminderScheduler.setBudgetAlertEnabled(requireContext(), isChecked);
+        });
+    }
+
+    private void requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS);
+        }
+    }
+
+    private void loadReminders() {
+        if (repository == null || !isAdded() || binding == null) return;
+        repository.getReminders(new ResultCallback<List<AnalyticsReminder>>() {
+            @Override
+            public void onSuccess(List<AnalyticsReminder> result) {
+                if (!isAdded() || binding == null) return;
+                reminders.clear();
+                if (result != null) {
+                    reminders.addAll(result);
+                    for (AnalyticsReminder r : reminders) {
+                        ReminderScheduler.scheduleUserReminder(requireContext(), r);
+                    }
+                }
+                renderReminders();
+            }
+
+            @Override
+            public void onError(String error) {
+                showError("Không tải được nhắc nhở: " + error);
+            }
+        });
+    }
 
     private void renderReminders() {
         if (binding == null || !isAdded()) return;
-
         AnalyticsReminderHelper.renderReminders(
                 requireContext(),
                 binding.reminderContainer,
                 reminders,
-                reminder -> {
-
-                    repository.deleteReminder(
-                            reminder.id,
-                            new ResultCallback<Void>() {
-                                @Override
-                                public void onSuccess(Void result) {
-                                    if (!isAdded() || binding == null) return;
-
-                                    Toast.makeText(
-                                            requireContext(),
-                                            "Đã xóa nhắc nhở.",
-                                            Toast.LENGTH_SHORT
-                                    ).show();
-
-                                    loadReminders();
-                                }
-
-                                @Override
-                                public void onError(String error) {
-                                    showError(
-                                            "Không xóa được nhắc nhở: " + error
-                                    );
-                                }
+                new AnalyticsReminderHelper.ReminderActionListener() {
+                    @Override
+                    public void onToggle(AnalyticsReminder reminder, boolean enabled) {
+                        if (enabled) requestNotificationPermissionIfNeeded();
+                        reminder.isEnabled = enabled;
+                        if (enabled) {
+                            ReminderScheduler.scheduleUserReminder(requireContext(), reminder);
+                        } else {
+                            ReminderScheduler.cancelUserReminder(requireContext(), reminder.id);
+                        }
+                        repository.updateReminderEnabled(reminder.id, enabled, new ResultCallback<List<AnalyticsReminder>>() {
+                            @Override
+                            public void onSuccess(List<AnalyticsReminder> result) {
                             }
-                    );
+
+                            @Override
+                            public void onError(String error) {
+                                showError("Không cập nhật được trạng thái: " + error);
+                            }
+                        });
+                    }
+
+                    @Override
+                    public void onDelete(AnalyticsReminder reminder) {
+                        ReminderScheduler.cancelUserReminder(requireContext(), reminder.id);
+                        repository.deleteReminder(reminder.id, new ResultCallback<Void>() {
+                            @Override
+                            public void onSuccess(Void result) {
+                                if (!isAdded()) return;
+                                Toast.makeText(requireContext(), "Đã xóa nhắc nhở.", Toast.LENGTH_SHORT).show();
+                                loadReminders();
+                            }
+
+                            @Override
+                            public void onError(String error) {
+                                showError("Không xóa được nhắc nhở: " + error);
+                            }
+                        });
+                    }
                 }
         );
     }
 
-    // =========================================
-    // ĐỊNH DẠNG TIỀN
-    // =========================================
+    private void showAddReminderDialog() {
+        if (!isAdded()) return;
+        Context ctx = requireContext();
+        requestNotificationPermissionIfNeeded();
 
-    private String formatMoney(long amount) {
-        return String.format(
-                Locale.getDefault(),
-                "%,d đ",
-                amount
-        );
+        LinearLayout layout = new LinearLayout(ctx);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        int pad = dp(20);
+        layout.setPadding(pad, pad, pad, pad);
+
+        EditText titleInput = new EditText(ctx);
+        titleInput.setHint("Tiêu đề (ví dụ: Đóng tiền phòng trọ)");
+
+        Calendar defaultTime = Calendar.getInstance();
+        defaultTime.add(Calendar.MINUTE, 5);
+        final int[] pickedHour = {defaultTime.get(Calendar.HOUR_OF_DAY)};
+        final int[] pickedMinute = {defaultTime.get(Calendar.MINUTE)};
+
+        TextView tvTimePicker = new TextView(ctx);
+        tvTimePicker.setText(String.format(Locale.getDefault(), "Giờ nhắc: %02d:%02d (chạm để chọn)", pickedHour[0], pickedMinute[0]));
+        tvTimePicker.setTextColor(ContextCompat.getColor(ctx, R.color.cw_primary));
+        tvTimePicker.setTextSize(14.5f);
+        tvTimePicker.setTypeface(null, Typeface.BOLD);
+        tvTimePicker.setPadding(0, dp(12), 0, dp(12));
+        tvTimePicker.setOnClickListener(v -> new TimePickerDialog(ctx, (view, h, m) -> {
+            pickedHour[0] = h;
+            pickedMinute[0] = m;
+            tvTimePicker.setText(String.format(Locale.getDefault(), "Giờ nhắc: %02d:%02d (chạm để chọn)", h, m));
+        }, pickedHour[0], pickedMinute[0], true).show());
+
+        EditText msgInput = new EditText(ctx);
+        msgInput.setHint("Ghi chú (tùy chọn)");
+
+        layout.addView(titleInput);
+        layout.addView(tvTimePicker);
+        layout.addView(msgInput);
+
+        new AlertDialog.Builder(ctx)
+                .setTitle("Thêm nhắc nhở mới")
+                .setView(layout)
+                .setNegativeButton("Hủy", null)
+                .setPositiveButton("Lưu & Hẹn giờ", (dialog, which) -> {
+                    String title = titleInput.getText().toString().trim();
+                    String desc = msgInput.getText().toString().trim();
+                    if (title.isEmpty()) {
+                        showError("Vui lòng nhập tiêu đề nhắc nhở.");
+                        return;
+                    }
+
+                    Calendar target = Calendar.getInstance();
+                    target.set(Calendar.HOUR_OF_DAY, pickedHour[0]);
+                    target.set(Calendar.MINUTE, pickedMinute[0]);
+                    target.set(Calendar.SECOND, 0);
+                    target.set(Calendar.MILLISECOND, 0);
+                    if (!target.after(Calendar.getInstance())) {
+                        target.add(Calendar.DAY_OF_YEAR, 1);
+                    }
+
+                    SimpleDateFormat isoFormat = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US);
+                    isoFormat.setTimeZone(TimeZone.getDefault());
+                    String remindAt = isoFormat.format(target.getTime());
+
+                    repository.createReminder(title, desc, remindAt, new ResultCallback<List<AnalyticsReminder>>() {
+                        @Override
+                        public void onSuccess(List<AnalyticsReminder> result) {
+                            if (!isAdded()) return;
+                            if (result != null && !result.isEmpty()) {
+                                ReminderScheduler.scheduleUserReminder(requireContext(), result.get(0));
+                            }
+                            Toast.makeText(requireContext(), "Đã lưu và đặt lịch thông báo!", Toast.LENGTH_SHORT).show();
+                            loadReminders();
+                        }
+
+                        @Override
+                        public void onError(String error) {
+                            showError("Không thêm được nhắc nhở: " + error);
+                        }
+                    });
+                })
+                .show();
     }
 
-    // =========================================
-    // THÔNG BÁO LỖI
-    // =========================================
+    // ==================== XUẤT BÁO CÁO CSV / PDF ====================
+
+    private void showExportDialog() {
+        if (!isAdded()) return;
+        String[] options = {"Xuất báo cáo CSV (Excel UTF-8)", "Xuất báo cáo PDF (In ấn)"};
+        new AlertDialog.Builder(requireContext())
+                .setTitle("Xuất báo cáo tài chính")
+                .setItems(options, (dialog, which) -> {
+                    String stamp = new SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(new Date());
+                    if (which == 0) {
+                        csvLauncher.launch("CoWallet_BaoCao_" + stamp + ".csv");
+                    } else {
+                        pdfLauncher.launch("CoWallet_BaoCao_" + stamp + ".pdf");
+                    }
+                })
+                .setNegativeButton("Đóng", null)
+                .show();
+    }
+
+    private String csvEscape(String value) {
+        if (value == null) return "";
+        return "\"" + value.replace("\"", "\"\"") + "\"";
+    }
+
+    private void exportCsv(Uri uri) {
+        if (!isAdded() || uri == null) return;
+        try (OutputStream os = requireContext().getContentResolver().openOutputStream(uri);
+             OutputStreamWriter writer = new OutputStreamWriter(os, StandardCharsets.UTF_8)) {
+            if (os == null) {
+                showError("Không mở được tệp để ghi.");
+                return;
+            }
+            writer.write('\uFEFF');
+            writer.write(csvEscape("BÁO CÁO TÀI CHÍNH COWALLET") + "\n");
+            writer.write(csvEscape("Kỳ thống kê") + "," + csvEscape(AnalyticsDateHelper.getPeriodLabel(selectedPeriod)) + "\n\n");
+            writer.write(csvEscape("Tổng thu") + "," + totalIncome + "\n");
+            writer.write(csvEscape("Tổng chi") + "," + totalExpense + "\n");
+            writer.write(csvEscape("Số dư ròng") + "," + (totalIncome - totalExpense) + "\n\n");
+            writer.write(csvEscape("CHI TIÊU THEO DANH MỤC") + "\n");
+            writer.write(csvEscape("Danh mục") + "," + csvEscape("Số tiền (VNĐ)") + "\n");
+            for (Map.Entry<String, Long> entry : categoryTotals.entrySet()) {
+                writer.write(csvEscape(getCategoryName(entry.getKey())) + "," + entry.getValue() + "\n");
+            }
+            if (!groupExpenses.isEmpty()) {
+                writer.write("\n" + csvEscape("CHI TIÊU NHÓM") + "\n");
+                writer.write(csvEscape("Khoản chi") + "," + csvEscape("Người ứng") + "," + csvEscape("Số tiền (VNĐ)") + "," + csvEscape("Ngày") + "\n");
+                for (GroupExpense e : groupExpenses) {
+                    if (e == null) continue;
+                    writer.write(csvEscape(e.title) + "," + csvEscape(getMemberName(e.paidBy)) + "," + e.totalAmount + "," + csvEscape(formatDateShort(e.expenseDate)) + "\n");
+                }
+            }
+            writer.flush();
+            Toast.makeText(requireContext(), "Đã xuất báo cáo CSV thành công!", Toast.LENGTH_LONG).show();
+        } catch (Exception e) {
+            showError("Xuất CSV thất bại: " + e.getMessage());
+        }
+    }
+
+    private void exportPdf(Uri uri) {
+        if (!isAdded() || uri == null) return;
+        PdfDocument document = new PdfDocument();
+        try {
+            Paint titlePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            titlePaint.setColor(0xFFFF628B);
+            titlePaint.setTextSize(20);
+            titlePaint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+
+            Paint headingPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            headingPaint.setColor(0xFF1A2138);
+            headingPaint.setTextSize(14);
+            headingPaint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+
+            Paint bodyPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            bodyPaint.setColor(0xFF334155);
+            bodyPaint.setTextSize(12);
+
+            List<String> lines = new ArrayList<>();
+            lines.add("Kỳ thống kê: " + AnalyticsDateHelper.getPeriodLabel(selectedPeriod));
+            lines.add("Ngày xuất: " + new SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(new Date()));
+            lines.add(" ");
+            lines.add("TỔNG QUAN CÁ NHÂN");
+            lines.add("• Tổng thu: " + formatMoney(totalIncome));
+            lines.add("• Tổng chi: " + formatMoney(totalExpense));
+            lines.add("• Số dư ròng: " + formatMoney(totalIncome - totalExpense));
+            lines.add(" ");
+            lines.add("CHI TIÊU THEO DANH MỤC");
+            if (categoryTotals.isEmpty()) {
+                lines.add("• Chưa có dữ liệu chi tiêu.");
+            } else {
+                for (Map.Entry<String, Long> entry : categoryTotals.entrySet()) {
+                    lines.add("• " + getCategoryName(entry.getKey()) + ": " + formatMoney(entry.getValue()));
+                }
+            }
+            if (!groupExpenses.isEmpty()) {
+                lines.add(" ");
+                lines.add("CHI TIÊU NHÓM");
+                for (GroupExpense e : groupExpenses) {
+                    if (e == null) continue;
+                    lines.add("• " + e.title + " (" + getMemberName(e.paidBy) + ") - " + formatMoney(e.totalAmount));
+                }
+            }
+
+            int pageWidth = 595;
+            int pageHeight = 842;
+            int margin = 42;
+            int pageNum = 1;
+            PdfDocument.Page page = document.startPage(new PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNum).create());
+            Canvas canvas = page.getCanvas();
+            int y = margin + 10;
+            canvas.drawText("BÁO CÁO TÀI CHÍNH COWALLET", margin, y, titlePaint);
+            y += 28;
+
+            for (String line : lines) {
+                if (y > pageHeight - margin) {
+                    document.finishPage(page);
+                    pageNum++;
+                    page = document.startPage(new PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNum).create());
+                    canvas = page.getCanvas();
+                    y = margin + 10;
+                }
+                boolean isSection = line.equals("TỔNG QUAN CÁ NHÂN") || line.equals("CHI TIÊU THEO DANH MỤC") || line.equals("CHI TIÊU NHÓM");
+                canvas.drawText(line, margin, y, isSection ? headingPaint : bodyPaint);
+                y += isSection ? 22 : 18;
+            }
+            document.finishPage(page);
+
+            try (OutputStream os = requireContext().getContentResolver().openOutputStream(uri)) {
+                if (os == null) {
+                    showError("Không mở được tệp PDF để ghi.");
+                    return;
+                }
+                document.writeTo(os);
+            }
+            Toast.makeText(requireContext(), "Đã xuất báo cáo PDF thành công!", Toast.LENGTH_LONG).show();
+        } catch (Exception e) {
+            showError("Xuất PDF thất bại: " + e.getMessage());
+        } finally {
+            document.close();
+        }
+    }
+
+    // ==================== TIỆN ÍCH ====================
+
+    private void addEmptyMessage(LinearLayout container, String msg) {
+        TextView tv = new TextView(requireContext());
+        tv.setText(msg);
+        tv.setTextColor(ContextCompat.getColor(requireContext(), R.color.cw_text_secondary));
+        tv.setTextSize(13);
+        tv.setGravity(Gravity.CENTER);
+        tv.setPadding(dp(12), dp(14), dp(12), dp(14));
+        container.addView(tv);
+    }
+
+    private String formatDateShort(String isoDate) {
+        Date d = ReminderScheduler.parseIsoDate(isoDate);
+        if (d == null) return isoDate != null && isoDate.length() >= 10 ? isoDate.substring(0, 10) : "";
+        return new SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(d);
+    }
+
+    private String formatMoney(long amount) {
+        DecimalFormat formatter = new DecimalFormat("#,###");
+        return formatter.format(Math.abs(amount)).replace(",", ".") + " đ";
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
 
     private void showError(String message) {
         if (!isAdded()) return;
-
-        Toast.makeText(
-                requireContext(),
-                message,
-                Toast.LENGTH_LONG
-        ).show();
-    }
-
-    // =========================================
-    // HỦY VIEW
-    // =========================================
-
-    @Override
-    public void onDestroyView() {
-        transactionRequestId++;
-        groupRequestId++;
-
-        super.onDestroyView();
-        binding = null;
+        Toast.makeText(requireContext(), message, Toast.LENGTH_LONG).show();
     }
 }

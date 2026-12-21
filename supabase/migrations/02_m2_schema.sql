@@ -49,6 +49,10 @@ create index if not exists idx_transactions_wallet
 create index if not exists idx_transactions_category
     on public.transactions (category_id);
 
+create index if not exists idx_transactions_group_expense
+    on public.transactions (group_expense_id)
+    where group_expense_id is not null;
+
 -- 3. Quyen cho role authenticated
 grant select, insert, update, delete on public.categories to authenticated;
 grant select, insert, update, delete on public.transactions to authenticated;
@@ -116,6 +120,8 @@ exception when undefined_object then
 end $$;
 
 -- 7. RPC them/sua giao dich va tu dong cap nhat so du vi (atomic)
+drop function if exists public.upsert_transaction_with_wallet(uuid, uuid, uuid, text, numeric, text, timestamptz);
+
 create or replace function public.upsert_transaction_with_wallet(
     p_id uuid default null,
     p_wallet_id uuid default null,
@@ -123,7 +129,8 @@ create or replace function public.upsert_transaction_with_wallet(
     p_type text default 'EXPENSE',
     p_amount numeric default 0,
     p_note text default '',
-    p_transaction_date timestamptz default now()
+    p_transaction_date timestamptz default now(),
+    p_group_expense_id uuid default null
 )
 returns jsonb
 language plpgsql
@@ -195,6 +202,7 @@ begin
                 amount = v_amount,
                 note = coalesce(p_note, ''),
                 transaction_date = coalesce(p_transaction_date, now()),
+                group_expense_id = coalesce(p_group_expense_id, group_expense_id),
                 updated_at = now()
             where id = p_id and user_id = v_user_id
             returning * into v_saved;
@@ -208,10 +216,10 @@ begin
             end if;
 
             insert into public.transactions (
-                id, user_id, wallet_id, category_id, type, amount, note, transaction_date
+                id, user_id, wallet_id, category_id, type, amount, note, transaction_date, group_expense_id
             ) values (
                 p_id, v_user_id, p_wallet_id, p_category_id, p_type, v_amount,
-                coalesce(p_note, ''), coalesce(p_transaction_date, now())
+                coalesce(p_note, ''), coalesce(p_transaction_date, now()), p_group_expense_id
             )
             returning * into v_saved;
         end if;
@@ -225,10 +233,10 @@ begin
         end if;
 
         insert into public.transactions (
-            user_id, wallet_id, category_id, type, amount, note, transaction_date
+            user_id, wallet_id, category_id, type, amount, note, transaction_date, group_expense_id
         ) values (
             v_user_id, p_wallet_id, p_category_id, p_type, v_amount,
-            coalesce(p_note, ''), coalesce(p_transaction_date, now())
+            coalesce(p_note, ''), coalesce(p_transaction_date, now()), p_group_expense_id
         )
         returning * into v_saved;
     end if;
@@ -247,8 +255,8 @@ begin
 end;
 $$;
 
-revoke all on function public.upsert_transaction_with_wallet(uuid, uuid, uuid, text, numeric, text, timestamptz) from public, anon;
-grant execute on function public.upsert_transaction_with_wallet(uuid, uuid, uuid, text, numeric, text, timestamptz) to authenticated;
+revoke all on function public.upsert_transaction_with_wallet(uuid, uuid, uuid, text, numeric, text, timestamptz, uuid) from public, anon;
+grant execute on function public.upsert_transaction_with_wallet(uuid, uuid, uuid, text, numeric, text, timestamptz, uuid) to authenticated;
 
 -- 8. RPC xoa giao dich va hoan tra so du vi (atomic)
 create or replace function public.delete_transaction_with_wallet(

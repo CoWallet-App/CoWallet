@@ -55,6 +55,10 @@ grant select, insert, update, delete on public.reminders to authenticated;
 
 alter table public.reminders enable row level security;
 
+drop policy if exists "Users can view own reminders" on public.reminders;
+drop policy if exists "Users can insert own reminders" on public.reminders;
+drop policy if exists "Users can update own reminders" on public.reminders;
+drop policy if exists "Users can delete own reminders" on public.reminders;
 drop policy if exists "m4_reminders_all_own" on public.reminders;
 create policy "m4_reminders_all_own" on public.reminders
     for all to authenticated

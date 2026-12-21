@@ -137,6 +137,8 @@ create trigger on_group_created
     after insert on public.groups
     for each row execute function public.handle_new_group();
 
+revoke all on function public.handle_new_group() from public, anon, authenticated;
+
 -- Trigger tự động chuyển quyền ADMIN khi ADMIN rời nhóm hoặc xóa nhóm nếu còn 0 người
 create or replace function public.handle_member_left()
 returns trigger
@@ -169,6 +171,8 @@ drop trigger if exists on_group_member_deleted on public.group_members;
 create trigger on_group_member_deleted
     after delete on public.group_members
     for each row execute function public.handle_member_left();
+
+revoke all on function public.handle_member_left() from public, anon, authenticated;
 
 -- 8. Row Level Security cho 5 bang nhom
 alter table public.groups enable row level security;

@@ -43,6 +43,7 @@ public class GroupExpenseFormActivity extends AppCompatActivity {
     private String editingPaidBy;
     private String splitMode = "EQUAL";
     private boolean isSaving = false;
+    private String syncedWalletId = null;
     private final List<GroupMember> members = new ArrayList<>();
     private final List<Wallet> userWallets = new ArrayList<>();
 
@@ -103,6 +104,7 @@ public class GroupExpenseFormActivity extends AppCompatActivity {
             } else {
                 binding.toggleSplitMode.check(R.id.btnSplitEqual);
             }
+            loadExistingSyncedTransaction();
         }
 
         binding.btnSaveExpense.setOnClickListener(v -> saveExpense());
@@ -126,6 +128,14 @@ public class GroupExpenseFormActivity extends AppCompatActivity {
                             GroupExpenseFormActivity.this,
                             android.R.layout.simple_spinner_dropdown_item, walletNames);
                     binding.spinnerSyncWallet.setAdapter(walletAdapter);
+                    if (syncedWalletId != null) {
+                        for (int i = 0; i < userWallets.size(); i++) {
+                            if (syncedWalletId.equals(userWallets.get(i).id)) {
+                                binding.spinnerSyncWallet.setSelection(i);
+                                break;
+                            }
+                        }
+                    }
                 } else {
                     Toast.makeText(GroupExpenseFormActivity.this,
                             "Không tải được danh sách ví (" + response.code() + ")", Toast.LENGTH_SHORT).show();
@@ -137,6 +147,33 @@ public class GroupExpenseFormActivity extends AppCompatActivity {
                 if (!isFinishing() && !isDestroyed()) {
                     Toast.makeText(GroupExpenseFormActivity.this, "Lỗi tải ví: " + t.getMessage(), Toast.LENGTH_SHORT).show();
                 }
+            }
+        });
+    }
+
+    private void loadExistingSyncedTransaction() {
+        String userId = SessionManager.getInstance(this).getUserId();
+        if (userId == null || editingExpenseId == null) return;
+        api.getSyncedTransaction("eq." + userId, "eq." + editingExpenseId).enqueue(new Callback<List<Transaction>>() {
+            @Override
+            public void onResponse(Call<List<Transaction>> call, Response<List<Transaction>> response) {
+                if (isFinishing() || isDestroyed()) return;
+                if (response.isSuccessful() && response.body() != null && !response.body().isEmpty()) {
+                    syncedWalletId = response.body().get(0).walletId;
+                    binding.cbSyncPersonal.setChecked(true);
+                    if (!userWallets.isEmpty() && syncedWalletId != null) {
+                        for (int i = 0; i < userWallets.size(); i++) {
+                            if (syncedWalletId.equals(userWallets.get(i).id)) {
+                                binding.spinnerSyncWallet.setSelection(i);
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+
+            @Override
+            public void onFailure(Call<List<Transaction>> call, Throwable t) {
             }
         });
     }
