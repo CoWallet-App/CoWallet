@@ -77,7 +77,8 @@
             android:layout_width="match_parent"
             android:layout_height="48dp"
             android:layout_marginTop="4dp"
-            android:background="@color/cw_surface" />
+            android:background="@drawable/bg_m3_spinner_outline"
+            android:paddingHorizontal="8dp" />
 
         <TextView
             android:layout_width="wrap_content"
@@ -159,7 +160,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:checked="true"
+            android:checked="false"
             android:text="@string/m3_sync_to_personal"
             android:textColor="@color/cw_text_primary" />
 
@@ -172,5 +173,17 @@
             android:textColor="@color/cw_on_primary"
             app:backgroundTint="@color/cw_primary"
             app:cornerRadius="14dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnDeleteExpense"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="match_parent"
+            android:layout_height="46dp"
+            android:layout_marginTop="10dp"
+            android:text="XÓA KHOẢN CHI"
+            android:textColor="@color/cw_expense"
+            android:visibility="gone"
+            app:cornerRadius="14dp"
+            app:strokeColor="@color/cw_expense" />
     </LinearLayout>
 </ScrollView>

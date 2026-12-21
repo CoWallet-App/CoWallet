@@ -3,6 +3,7 @@ package com.ptuddd.cowallet.group.expense;
 import android.app.AlertDialog;
 import android.os.Bundle;
 import android.text.TextUtils;
+import android.view.View;
 import android.widget.ArrayAdapter;
 import android.widget.Toast;
 
@@ -11,8 +12,11 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.ptuddd.cowallet.R;
 import com.ptuddd.cowallet.core.model.GroupExpense;
+import com.ptuddd.cowallet.core.model.GroupExpenseSplit;
 import com.ptuddd.cowallet.core.model.GroupMember;
 import com.ptuddd.cowallet.core.model.UserProfile;
+import com.ptuddd.cowallet.core.model.Wallet;
+import com.ptuddd.cowallet.core.session.SessionManager;
 import com.ptuddd.cowallet.core.utils.NavConstants;
 import com.ptuddd.cowallet.databinding.ActivityGroupExpenseFormBinding;
 import com.ptuddd.cowallet.group.GroupApi;
@@ -35,6 +39,7 @@ public class GroupExpenseFormActivity extends AppCompatActivity {
     private SplitMemberAdapter adapter;
     private String groupId;
     private String editingExpenseId;
+    private String editingPaidBy;
     private String splitMode = "EQUAL";
     private boolean isSaving = false;
     private final List<GroupMember> members = new ArrayList<>();
@@ -47,6 +52,9 @@ public class GroupExpenseFormActivity extends AppCompatActivity {
 
         groupId = getIntent().getStringExtra(NavConstants.EXTRA_GROUP_ID);
         editingExpenseId = getIntent().getStringExtra("expense_id");
+        editingPaidBy = getIntent().getStringExtra("expense_paid_by");
+        String editingSplitType = getIntent().getStringExtra("expense_split_type");
+
         repository = new GroupRepository(this);
         api = repository.getApi();
         adapter = new SplitMemberAdapter();
@@ -54,18 +62,6 @@ public class GroupExpenseFormActivity extends AppCompatActivity {
         binding.rvSplitMembers.setLayoutManager(new LinearLayoutManager(this));
         binding.rvSplitMembers.setAdapter(adapter);
         binding.btnBack.setOnClickListener(v -> finish());
-
-        if (editingExpenseId != null) {
-            binding.etExpenseTitle.setText(getIntent().getStringExtra("expense_title"));
-            long amt = getIntent().getLongExtra("expense_amount", 0);
-            if (amt > 0) binding.etExpenseAmount.setText(String.valueOf(amt));
-            binding.etNote.setText(getIntent().getStringExtra("expense_note"));
-            binding.btnSaveExpense.setText("CẬP NHẬT KHOẢN CHI");
-            binding.btnSaveExpense.setOnLongClickListener(v -> {
-                confirmDeleteExpense();
-                return true;
-            });
-        }
 
         binding.toggleSplitMode.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
             if (!isChecked) return;
@@ -81,6 +77,24 @@ public class GroupExpenseFormActivity extends AppCompatActivity {
             }
             adapter.setSplitMode(splitMode);
         });
+
+        if (editingExpenseId != null) {
+            binding.etExpenseTitle.setText(getIntent().getStringExtra("expense_title"));
+            long amt = getIntent().getLongExtra("expense_amount", 0);
+            if (amt > 0) binding.etExpenseAmount.setText(String.valueOf(amt));
+            binding.etNote.setText(getIntent().getStringExtra("expense_note"));
+            binding.btnSaveExpense.setText("CẬP NHẬT KHOẢN CHI");
+            binding.btnDeleteExpense.setVisibility(View.VISIBLE);
+            binding.btnDeleteExpense.setOnClickListener(v -> confirmDeleteExpense());
+
+            if ("EXACT".equals(editingSplitType)) {
+                binding.toggleSplitMode.check(R.id.btnSplitExact);
+            } else if ("PERCENT".equals(editingSplitType)) {
+                binding.toggleSplitMode.check(R.id.btnSplitPercent);
+            } else {
+                binding.toggleSplitMode.check(R.id.btnSplitEqual);
+            }
+        }
 
         binding.btnSaveExpense.setOnClickListener(v -> saveExpense());
         loadMembers();
@@ -119,13 +133,23 @@ public class GroupExpenseFormActivity extends AppCompatActivity {
                         if (isFinishing() || isDestroyed()) return;
                         adapter.setMembers(members, profiles);
                         List<String> names = new ArrayList<>();
-                        for (GroupMember m : members) {
+                        int selectedPayerIdx = 0;
+                        for (int i = 0; i < members.size(); i++) {
+                            GroupMember m = members.get(i);
                             names.add(GroupRepository.displayName(profiles, m.userId));
+                            if (editingPaidBy != null && editingPaidBy.equals(m.userId)) {
+                                selectedPayerIdx = i;
+                            }
                         }
                         ArrayAdapter<String> spinnerAdapter = new ArrayAdapter<>(
                                 GroupExpenseFormActivity.this,
                                 android.R.layout.simple_spinner_dropdown_item, names);
                         binding.spinnerPaidBy.setAdapter(spinnerAdapter);
+                        binding.spinnerPaidBy.setSelection(selectedPayerIdx);
+
+                        if (editingExpenseId != null) {
+                            loadExistingSplits();
+                        }
                     }
 
                     @Override public void onError(String message) {}
@@ -137,6 +161,32 @@ public class GroupExpenseFormActivity extends AppCompatActivity {
                 if (isFinishing() || isDestroyed()) return;
                 Toast.makeText(GroupExpenseFormActivity.this, message, Toast.LENGTH_SHORT).show();
             }
+        });
+    }
+
+    private void loadExistingSplits() {
+        api.getGroupExpenseSplits("eq." + editingExpenseId).enqueue(new Callback<List<GroupExpenseSplit>>() {
+            @Override
+            public void onResponse(Call<List<GroupExpenseSplit>> call, Response<List<GroupExpenseSplit>> response) {
+                if (isFinishing() || isDestroyed() || !response.isSuccessful() || response.body() == null) return;
+                Map<String, GroupExpenseSplit> splitMap = new HashMap<>();
+                for (GroupExpenseSplit s : response.body()) {
+                    splitMap.put(s.userId, s);
+                }
+                for (SplitMemberAdapter.MemberSplitItem item : adapter.getItems()) {
+                    GroupExpenseSplit existing = splitMap.get(item.userId);
+                    if (existing != null) {
+                        item.selected = true;
+                        item.inputValue = "PERCENT".equals(splitMode) ? existing.percent : existing.owedAmount;
+                    } else {
+                        item.selected = false;
+                        item.inputValue = 0;
+                    }
+                }
+                adapter.notifyDataSetChanged();
+            }
+
+            @Override public void onFailure(Call<List<GroupExpenseSplit>> call, Throwable t) {}
         });
     }
 
@@ -172,15 +222,20 @@ public class GroupExpenseFormActivity extends AppCompatActivity {
             return;
         }
 
+        String myUserId = SessionManager.getInstance(this).getUserId();
+        long myOwedAmount = 0;
         List<Map<String, Object>> splitPayloads = new ArrayList<>();
+
         if ("EQUAL".equals(splitMode)) {
             long base = totalAmount / selected.size();
             long rem = totalAmount % selected.size();
             double pct = 100.0 / selected.size();
             for (int i = 0; i < selected.size(); i++) {
+                long owed = base + (i == 0 ? rem : 0);
+                if (selected.get(i).userId.equals(myUserId)) myOwedAmount = owed;
                 Map<String, Object> sp = new HashMap<>();
                 sp.put("user_id", selected.get(i).userId);
-                sp.put("owed_amount", base + (i == 0 ? rem : 0));
+                sp.put("owed_amount", owed);
                 sp.put("percent", pct);
                 splitPayloads.add(sp);
             }
@@ -189,6 +244,7 @@ public class GroupExpenseFormActivity extends AppCompatActivity {
             for (SplitMemberAdapter.MemberSplitItem item : selected) {
                 long amt = Math.round(item.inputValue);
                 sum += amt;
+                if (item.userId.equals(myUserId)) myOwedAmount = amt;
                 Map<String, Object> sp = new HashMap<>();
                 sp.put("user_id", item.userId);
                 sp.put("owed_amount", amt);
@@ -208,10 +264,12 @@ public class GroupExpenseFormActivity extends AppCompatActivity {
                 long owed = (i == selected.size() - 1)
                         ? (totalAmount - allocated)
                         : Math.round((totalAmount * item.inputValue) / 100.0);
+                owed = Math.max(0, owed);
                 allocated += owed;
+                if (item.userId.equals(myUserId)) myOwedAmount = owed;
                 Map<String, Object> sp = new HashMap<>();
                 sp.put("user_id", item.userId);
-                sp.put("owed_amount", Math.max(0, owed));
+                sp.put("owed_amount", owed);
                 sp.put("percent", item.inputValue);
                 splitPayloads.add(sp);
             }
@@ -235,6 +293,7 @@ public class GroupExpenseFormActivity extends AppCompatActivity {
 
         isSaving = true;
         binding.btnSaveExpense.setEnabled(false);
+        long finalMyOwed = myOwedAmount;
 
         if (editingExpenseId != null) {
             api.updateGroupExpense("eq." + editingExpenseId, expenseBody).enqueue(new Callback<Void>() {
@@ -244,13 +303,10 @@ public class GroupExpenseFormActivity extends AppCompatActivity {
                         api.deleteGroupExpenseSplits("eq." + editingExpenseId).enqueue(new Callback<Void>() {
                             @Override
                             public void onResponse(Call<Void> c2, Response<Void> r2) {
-                                saveSplits(editingExpenseId, splitPayloads, false);
+                                saveSplits(editingExpenseId, splitPayloads, false, title, finalMyOwed);
                             }
 
-                            @Override
-                            public void onFailure(Call<Void> c2, Throwable t) {
-                                resetSaving();
-                            }
+                            @Override public void onFailure(Call<Void> c2, Throwable t) { resetSaving(); }
                         });
                     } else {
                         resetSaving();
@@ -258,10 +314,7 @@ public class GroupExpenseFormActivity extends AppCompatActivity {
                     }
                 }
 
-                @Override
-                public void onFailure(Call<Void> call, Throwable t) {
-                    resetSaving();
-                }
+                @Override public void onFailure(Call<Void> call, Throwable t) { resetSaving(); }
             });
         } else {
             api.createGroupExpense("return=representation", expenseBody).enqueue(new Callback<List<GroupExpense>>() {
@@ -269,7 +322,7 @@ public class GroupExpenseFormActivity extends AppCompatActivity {
                 public void onResponse(Call<List<GroupExpense>> call, Response<List<GroupExpense>> response) {
                     if (response.isSuccessful() && response.body() != null && !response.body().isEmpty()) {
                         String expenseId = response.body().get(0).id;
-                        saveSplits(expenseId, splitPayloads, true);
+                        saveSplits(expenseId, splitPayloads, true, title, finalMyOwed);
                     } else {
                         resetSaving();
                         Toast.makeText(GroupExpenseFormActivity.this, "Lỗi lưu khoản chi (" + response.code() + ")", Toast.LENGTH_SHORT).show();
@@ -285,7 +338,7 @@ public class GroupExpenseFormActivity extends AppCompatActivity {
         }
     }
 
-    private void saveSplits(String expenseId, List<Map<String, Object>> splitPayloads, boolean rollbackOnFail) {
+    private void saveSplits(String expenseId, List<Map<String, Object>> splitPayloads, boolean rollbackOnFail, String title, long myOwed) {
         for (Map<String, Object> sp : splitPayloads) {
             sp.put("expense_id", expenseId);
         }
@@ -294,8 +347,12 @@ public class GroupExpenseFormActivity extends AppCompatActivity {
             public void onResponse(Call<Void> call, Response<Void> response) {
                 if (isFinishing() || isDestroyed()) return;
                 if (response.isSuccessful()) {
-                    Toast.makeText(GroupExpenseFormActivity.this, "Đã lưu khoản chi chung!", Toast.LENGTH_SHORT).show();
-                    finish();
+                    if (binding.cbSyncPersonal.isChecked() && myOwed > 0) {
+                        syncToPersonalWallet(title, myOwed);
+                    } else {
+                        Toast.makeText(GroupExpenseFormActivity.this, "Đã lưu khoản chi chung!", Toast.LENGTH_SHORT).show();
+                        finish();
+                    }
                 } else {
                     if (rollbackOnFail) api.deleteGroupExpense("eq." + expenseId).enqueue(new Callback<Void>() {
                         @Override public void onResponse(Call<Void> c, Response<Void> r) {}
@@ -311,6 +368,45 @@ public class GroupExpenseFormActivity extends AppCompatActivity {
                 if (isFinishing() || isDestroyed()) return;
                 resetSaving();
                 Toast.makeText(GroupExpenseFormActivity.this, "Lỗi kết nối: " + t.getMessage(), Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
+    private void syncToPersonalWallet(String title, long myOwed) {
+        String userId = SessionManager.getInstance(this).getUserId();
+        api.getUserWallets("eq." + userId).enqueue(new Callback<List<Wallet>>() {
+            @Override
+            public void onResponse(Call<List<Wallet>> call, Response<List<Wallet>> response) {
+                if (isFinishing() || isDestroyed()) return;
+                if (response.isSuccessful() && response.body() != null && !response.body().isEmpty()) {
+                    String walletId = response.body().get(0).id;
+                    Map<String, Object> rpc = new HashMap<>();
+                    rpc.put("p_wallet_id", walletId);
+                    rpc.put("p_type", "EXPENSE");
+                    rpc.put("p_amount", myOwed);
+                    rpc.put("p_note", "[Nhóm] " + title);
+                    api.upsertTransactionWithWallet(rpc).enqueue(new Callback<Void>() {
+                        @Override
+                        public void onResponse(Call<Void> c2, Response<Void> r2) {
+                            if (isFinishing() || isDestroyed()) return;
+                            Toast.makeText(GroupExpenseFormActivity.this, "Đã lưu & đồng bộ về sổ cá nhân!", Toast.LENGTH_SHORT).show();
+                            finish();
+                        }
+
+                        @Override
+                        public void onFailure(Call<Void> c2, Throwable t) {
+                            if (!isFinishing() && !isDestroyed()) finish();
+                        }
+                    });
+                } else {
+                    Toast.makeText(GroupExpenseFormActivity.this, "Đã lưu khoản chi (chưa có ví cá nhân để đồng bộ)", Toast.LENGTH_SHORT).show();
+                    finish();
+                }
+            }
+
+            @Override
+            public void onFailure(Call<List<Wallet>> call, Throwable t) {
+                if (!isFinishing() && !isDestroyed()) finish();
             }
         });
     }

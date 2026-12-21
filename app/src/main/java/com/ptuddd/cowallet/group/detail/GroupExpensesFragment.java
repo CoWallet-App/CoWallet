@@ -57,6 +57,8 @@ public class GroupExpensesFragment extends Fragment {
             intent.putExtra("expense_id", expense.id);
             intent.putExtra("expense_title", expense.title);
             intent.putExtra("expense_amount", expense.totalAmount);
+            intent.putExtra("expense_paid_by", expense.paidBy);
+            intent.putExtra("expense_split_type", expense.splitType);
             intent.putExtra("expense_note", expense.note);
             intent.putExtra("expense_date", expense.expenseDate);
             startActivity(intent);

@@ -95,4 +95,10 @@ public interface GroupApi {
 
     @POST("rest/v1/rpc/settle_group_debt")
     Call<Void> settleGroupDebt(@Body Map<String, Object> params);
+
+    @GET("rest/v1/wallets")
+    Call<List<com.ptuddd.cowallet.core.model.Wallet>> getUserWallets(@Query("user_id") String userIdFilter);
+
+    @POST("rest/v1/rpc/upsert_transaction_with_wallet")
+    Call<Void> upsertTransactionWithWallet(@Body Map<String, Object> params);
 }

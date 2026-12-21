@@ -137,6 +137,9 @@ public class GroupListFragment extends Fragment {
                                         public void onSuccess(List<Settlement> settlements) {
                                             Map<String, Long> net = GroupRepository.computeNetBalances(members, expenses, splits, settlements);
                                             long myNet = net.getOrDefault(myId, 0L);
+                                            if (isAdded() && adapter != null) {
+                                                adapter.updateGroupStats(g.id, members.size(), myNet);
+                                            }
                                             if (myNet > 0) totalReceive.addAndGet(myNet);
                                             else if (myNet < 0) totalOwe.addAndGet(-myNet);
                                             if (remaining.decrementAndGet() == 0) updateBanner(totalReceive.get(), totalOwe.get());

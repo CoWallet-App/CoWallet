@@ -13,12 +13,15 @@ import com.ptuddd.cowallet.core.model.GroupExpenseSplit;
 import com.ptuddd.cowallet.core.model.GroupMember;
 import com.ptuddd.cowallet.core.model.Settlement;
 import com.ptuddd.cowallet.core.model.UserProfile;
+import com.ptuddd.cowallet.core.session.SessionManager;
 import com.ptuddd.cowallet.core.utils.NavConstants;
 import com.ptuddd.cowallet.databinding.ActivityGroupDebtBinding;
 import com.ptuddd.cowallet.group.list.GroupRepository;
 
+import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 public class GroupDebtActivity extends AppCompatActivity {
@@ -71,6 +74,35 @@ public class GroupDebtActivity extends AppCompatActivity {
                                                 binding.tvTransferCount.setText(suggestions.size() + " giao dịch tối ưu");
                                                 binding.tvAllSettled.setVisibility(suggestions.isEmpty() ? View.VISIBLE : View.GONE);
                                                 binding.rvDebtSuggestions.setVisibility(suggestions.isEmpty() ? View.GONE : View.VISIBLE);
+
+                                                NumberFormat nf = NumberFormat.getInstance(new Locale("vi", "VN"));
+                                                String myId = SessionManager.getInstance(GroupDebtActivity.this).getUserId();
+                                                long myNet = net.getOrDefault(myId, 0L);
+                                                if (myNet > 0) {
+                                                    binding.tvMyDebtSummary.setText("Bạn sẽ nhận tổng cộng: +" + nf.format(myNet) + " đ");
+                                                } else if (myNet < 0) {
+                                                    binding.tvMyDebtSummary.setText("Bạn cần trả tổng cộng: -" + nf.format(-myNet) + " đ");
+                                                } else {
+                                                    binding.tvMyDebtSummary.setText("Bạn đã thanh toán xong (0 đ)");
+                                                }
+
+                                                if (settlements.isEmpty()) {
+                                                    binding.tvSettlementHistory.setText("Lịch sử gạch nợ: chưa có giao dịch nào");
+                                                } else {
+                                                    StringBuilder hist = new StringBuilder("Lịch sử gạch nợ gần đây:\n");
+                                                    int limit = Math.min(3, settlements.size());
+                                                    for (int i = 0; i < limit; i++) {
+                                                        Settlement st = settlements.get(i);
+                                                        hist.append("• ")
+                                                                .append(GroupRepository.displayName(profiles, st.fromUserId))
+                                                                .append(" → ")
+                                                                .append(GroupRepository.displayName(profiles, st.toUserId))
+                                                                .append(": ")
+                                                                .append(nf.format(st.amount))
+                                                                .append(" đ\n");
+                                                    }
+                                                    binding.tvSettlementHistory.setText(hist.toString().trim());
+                                                }
                                             }
 
                                             @Override public void onError(String message) {}
