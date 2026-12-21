@@ -48,7 +48,7 @@ public class TransactionFormActivity extends AppCompatActivity {
         repository = new TransactionRepository(this);
         editingId = getIntent().getStringExtra(NavConstants.EXTRA_TRANSACTION_ID);
 
-        String defaultIso = getIntent().getStringExtra(NavConstants.EXTRA_DEFAULT_DATE);
+        String defaultIso = getIntent().getStringExtra(NavConstants.EXTRA_SELECTED_DATE);
         if (defaultIso != null && !defaultIso.isEmpty()) {
             selectedCalendar.setTime(M2FormatUtils.parseIso(defaultIso));
         }

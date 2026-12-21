@@ -75,7 +75,18 @@
             android:exported="false" />
 
         <!-- ========== M2 ACTIVITIES (TV2: dashboard/, transaction/, category/, calendar/) ========== -->
-        <!-- Khai báo AddTransactionActivity, CategoryActivity, CalendarActivity... tại đây -->
+        <activity
+            android:name=".transaction.form.TransactionFormActivity"
+            android:exported="false" />
+        <activity
+            android:name=".transaction.list.TransactionListActivity"
+            android:exported="false" />
+        <activity
+            android:name=".category.CategoryActivity"
+            android:exported="false" />
+        <activity
+            android:name=".calendar.CalendarActivity"
+            android:exported="false" />
 
         <!-- ========== M3 ACTIVITIES (TV3: group/) ========== -->
         <activity

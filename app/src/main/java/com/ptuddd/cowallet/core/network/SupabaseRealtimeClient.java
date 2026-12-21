@@ -48,7 +48,11 @@ public class SupabaseRealtimeClient {
     private ScheduledExecutorService heartbeatExecutor;
 
     public SupabaseRealtimeClient(Context context) {
-        this.okHttpClient = ApiClient.getOkHttpClient(context);
+        this.okHttpClient = ApiClient.getOkHttpClient(context)
+                .newBuilder()
+                .readTimeout(0, TimeUnit.MILLISECONDS)
+                .pingInterval(20, TimeUnit.SECONDS)
+                .build();
         this.sessionManager = SessionManager.getInstance(context);
     }
 
@@ -111,6 +115,13 @@ public class SupabaseRealtimeClient {
         settlementFilter.addProperty("filter", "group_id=eq." + groupId);
         postgresChanges.add(settlementFilter);
 
+        JsonObject memberFilter = new JsonObject();
+        memberFilter.addProperty("event", "*");
+        memberFilter.addProperty("schema", "public");
+        memberFilter.addProperty("table", "group_members");
+        memberFilter.addProperty("filter", "group_id=eq." + groupId);
+        postgresChanges.add(memberFilter);
+
         JsonObject config = new JsonObject();
         config.add("postgres_changes", postgresChanges);
 
@@ -159,12 +170,18 @@ public class SupabaseRealtimeClient {
         stopHeartbeat();
         heartbeatExecutor = Executors.newSingleThreadScheduledExecutor();
         heartbeatExecutor.scheduleAtFixedRate(() -> {
-            JsonObject hb = new JsonObject();
-            hb.addProperty("topic", "phoenix");
-            hb.addProperty("event", "heartbeat");
-            hb.add("payload", new JsonObject());
-            hb.addProperty("ref", String.valueOf(refCounter.getAndIncrement()));
-            ws.send(hb.toString());
+            if (webSocket != ws) {
+                return;
+            }
+            try {
+                JsonObject hb = new JsonObject();
+                hb.addProperty("topic", "phoenix");
+                hb.addProperty("event", "heartbeat");
+                hb.add("payload", new JsonObject());
+                hb.addProperty("ref", String.valueOf(refCounter.getAndIncrement()));
+                ws.send(hb.toString());
+            } catch (Exception ignored) {
+            }
         }, 25, 25, TimeUnit.SECONDS);
     }
 

@@ -75,7 +75,7 @@ public class CalendarActivity extends AppCompatActivity {
         });
         binding.fabAdd.setOnClickListener(v -> {
             Intent intent = new Intent(this, TransactionFormActivity.class);
-            intent.putExtra(NavConstants.EXTRA_DEFAULT_DATE, M2FormatUtils.toIsoUtc(selectedDate));
+            intent.putExtra(NavConstants.EXTRA_SELECTED_DATE, M2FormatUtils.toIsoUtc(selectedDate));
             startActivity(intent);
         });
     }
