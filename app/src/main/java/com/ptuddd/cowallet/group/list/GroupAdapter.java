@@ -4,13 +4,19 @@ import android.view.LayoutInflater;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.ptuddd.cowallet.R;
 import com.ptuddd.cowallet.core.model.Group;
 import com.ptuddd.cowallet.databinding.ItemGroupCardBinding;
 
+import java.text.NumberFormat;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 public class GroupAdapter extends RecyclerView.Adapter<GroupAdapter.ViewHolder> {
 
@@ -19,6 +25,9 @@ public class GroupAdapter extends RecyclerView.Adapter<GroupAdapter.ViewHolder> 
     }
 
     private final List<Group> items = new ArrayList<>();
+    private final Map<String, Integer> memberCounts = new HashMap<>();
+    private final Map<String, Long> myNetBalances = new HashMap<>();
+    private final NumberFormat vndFormat = NumberFormat.getInstance(new Locale("vi", "VN"));
     private final OnGroupClickListener listener;
 
     public GroupAdapter(OnGroupClickListener listener) {
@@ -30,6 +39,12 @@ public class GroupAdapter extends RecyclerView.Adapter<GroupAdapter.ViewHolder> 
         if (newItems != null) {
             items.addAll(newItems);
         }
+        notifyDataSetChanged();
+    }
+
+    public void updateGroupStats(String groupId, int memberCount, long myNet) {
+        memberCounts.put(groupId, memberCount);
+        myNetBalances.put(groupId, myNet);
         notifyDataSetChanged();
     }
 
@@ -45,7 +60,27 @@ public class GroupAdapter extends RecyclerView.Adapter<GroupAdapter.ViewHolder> 
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         Group g = items.get(position);
         holder.binding.tvGroupName.setText(g.name);
-        holder.binding.tvGroupMeta.setText("Mã mời: " + (g.inviteCode != null ? g.inviteCode : "------"));
+
+        Integer count = memberCounts.get(g.id);
+        String meta = (count != null ? count + " thành viên • " : "")
+                + "Mã mời: " + (g.inviteCode != null ? g.inviteCode : "------");
+        holder.binding.tvGroupMeta.setText(meta);
+
+        long net = myNetBalances.getOrDefault(g.id, 0L);
+        if (net > 0) {
+            holder.binding.tvGroupBalanceStatus.setText("Bạn được nhận: +" + vndFormat.format(net) + " đ");
+            holder.binding.tvGroupBalanceStatus.setTextColor(
+                    ContextCompat.getColor(holder.itemView.getContext(), R.color.cw_income));
+        } else if (net < 0) {
+            holder.binding.tvGroupBalanceStatus.setText("Bạn nợ: -" + vndFormat.format(-net) + " đ");
+            holder.binding.tvGroupBalanceStatus.setTextColor(
+                    ContextCompat.getColor(holder.itemView.getContext(), R.color.cw_expense));
+        } else {
+            holder.binding.tvGroupBalanceStatus.setText("Đã thanh toán xong (0 đ)");
+            holder.binding.tvGroupBalanceStatus.setTextColor(
+                    ContextCompat.getColor(holder.itemView.getContext(), R.color.cw_text_secondary));
+        }
+
         holder.itemView.setOnClickListener(v -> {
             if (listener != null) {
                 listener.onGroupClick(g);
