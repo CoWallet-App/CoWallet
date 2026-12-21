@@ -3,6 +3,8 @@ package com.ptuddd.cowallet.group.detail;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.TextUtils;
 import android.widget.EditText;
 import android.widget.Toast;
@@ -30,6 +32,8 @@ public class GroupDetailActivity extends AppCompatActivity {
     private String groupName;
     private String inviteCode;
     private SupabaseRealtimeClient realtimeClient;
+    private final Handler realtimeHandler = new Handler(Looper.getMainLooper());
+    private final Runnable debouncedReload = this::reloadChildFragments;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -90,7 +94,8 @@ public class GroupDetailActivity extends AppCompatActivity {
                 @Override
                 public void onPostgresChange(String table, String eventType, @Nullable JsonObject record) {
                     if (!isFinishing() && !isDestroyed()) {
-                        reloadChildFragments();
+                        realtimeHandler.removeCallbacks(debouncedReload);
+                        realtimeHandler.postDelayed(debouncedReload, 350);
                     }
                 }
 
@@ -147,6 +152,7 @@ public class GroupDetailActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        realtimeHandler.removeCallbacks(debouncedReload);
         if (realtimeClient != null) realtimeClient.disconnect();
     }
 }

@@ -11,6 +11,7 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.ptuddd.cowallet.core.model.UserProfile;
+import com.ptuddd.cowallet.core.session.SessionManager;
 import com.ptuddd.cowallet.databinding.ItemGroupDebtBinding;
 import com.ptuddd.cowallet.group.list.GroupRepository;
 
@@ -82,8 +83,12 @@ public class DebtSuggestionAdapter extends RecyclerView.Adapter<DebtSuggestionAd
             Toast.makeText(v.getContext(), "Đã sao chép STK: " + finalCopy, Toast.LENGTH_SHORT).show();
         });
 
+        String myUserId = SessionManager.getInstance(holder.itemView.getContext()).getUserId();
+        boolean isReceiver = item.toUserId != null && item.toUserId.equals(myUserId);
+        holder.binding.btnSettleNow.setEnabled(isReceiver);
+        holder.binding.btnSettleNow.setText(isReceiver ? "GẠCH NỢ (SETTLE UP)" : "Chờ người nhận xác nhận");
         holder.binding.btnSettleNow.setOnClickListener(v -> {
-            if (listener != null) listener.onSettleClick(item);
+            if (isReceiver && listener != null) listener.onSettleClick(item);
         });
     }
 
