@@ -4,14 +4,20 @@ import android.content.Context;
 
 import com.ptuddd.cowallet.core.model.Group;
 import com.ptuddd.cowallet.core.model.GroupExpense;
+import com.ptuddd.cowallet.core.model.GroupExpenseSplit;
 import com.ptuddd.cowallet.core.model.GroupMember;
 import com.ptuddd.cowallet.core.model.Settlement;
+import com.ptuddd.cowallet.core.model.UserProfile;
 import com.ptuddd.cowallet.core.network.ApiClient;
 import com.ptuddd.cowallet.group.GroupApi;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import retrofit2.Call;
 import retrofit2.Callback;
@@ -28,6 +34,10 @@ public class GroupRepository {
 
     public GroupRepository(Context context) {
         this.api = ApiClient.getRetrofit(context).create(GroupApi.class);
+    }
+
+    public GroupApi getApi() {
+        return api;
     }
 
     public void fetchGroups(RepoCallback<List<Group>> callback) {
@@ -49,31 +59,16 @@ public class GroupRepository {
     }
 
     public void createGroup(String name, String inviteCode, String userId, RepoCallback<Group> callback) {
-        Group g = new Group();
-        g.name = name;
-        g.inviteCode = inviteCode;
-        g.createdBy = userId;
+        Map<String, Object> body = new HashMap<>();
+        body.put("name", name);
+        body.put("invite_code", inviteCode);
+        body.put("created_by", userId);
 
-        api.createGroup("return=representation", g).enqueue(new Callback<List<Group>>() {
+        api.createGroup("return=representation", body).enqueue(new Callback<List<Group>>() {
             @Override
             public void onResponse(Call<List<Group>> call, Response<List<Group>> response) {
                 if (response.isSuccessful() && response.body() != null && !response.body().isEmpty()) {
-                    Group created = response.body().get(0);
-                    GroupMember owner = new GroupMember();
-                    owner.groupId = created.id;
-                    owner.userId = userId;
-                    owner.role = "owner";
-                    api.addGroupMember("return=representation", owner).enqueue(new Callback<List<GroupMember>>() {
-                        @Override
-                        public void onResponse(Call<List<GroupMember>> call2, Response<List<GroupMember>> res2) {
-                            callback.onSuccess(created);
-                        }
-
-                        @Override
-                        public void onFailure(Call<List<GroupMember>> call2, Throwable t) {
-                            callback.onSuccess(created);
-                        }
-                    });
+                    callback.onSuccess(response.body().get(0));
                 } else {
                     callback.onError("Không thể tạo nhóm (" + response.code() + ")");
                 }
@@ -86,38 +81,41 @@ public class GroupRepository {
         });
     }
 
-    public void joinGroupByCode(String code, String userId, RepoCallback<Group> callback) {
-        api.findGroupByInviteCode("eq." + code.trim().toUpperCase()).enqueue(new Callback<List<Group>>() {
+    public void updateGroupName(String groupId, String newName, RepoCallback<Void> callback) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("name", newName);
+        api.updateGroup("eq." + groupId, body).enqueue(new Callback<Void>() {
             @Override
-            public void onResponse(Call<List<Group>> call, Response<List<Group>> response) {
-                if (response.isSuccessful() && response.body() != null && !response.body().isEmpty()) {
-                    Group group = response.body().get(0);
-                    GroupMember member = new GroupMember();
-                    member.groupId = group.id;
-                    member.userId = userId;
-                    member.role = "member";
-                    api.addGroupMember("return=representation", member).enqueue(new Callback<List<GroupMember>>() {
-                        @Override
-                        public void onResponse(Call<List<GroupMember>> call2, Response<List<GroupMember>> res2) {
-                            if (res2.isSuccessful()) {
-                                callback.onSuccess(group);
-                            } else {
-                                callback.onError("Bạn đã ở trong nhóm hoặc không thể tham gia (" + res2.code() + ")");
-                            }
-                        }
-
-                        @Override
-                        public void onFailure(Call<List<GroupMember>> call2, Throwable t) {
-                            callback.onError("Lỗi kết nối: " + t.getMessage());
-                        }
-                    });
+            public void onResponse(Call<Void> call, Response<Void> response) {
+                if (response.isSuccessful()) {
+                    callback.onSuccess(null);
                 } else {
-                    callback.onError("Không tìm thấy nhóm với mã mời: " + code);
+                    callback.onError("Không thể đổi tên nhóm (" + response.code() + ")");
                 }
             }
 
             @Override
-            public void onFailure(Call<List<Group>> call, Throwable t) {
+            public void onFailure(Call<Void> call, Throwable t) {
+                callback.onError("Lỗi kết nối: " + t.getMessage());
+            }
+        });
+    }
+
+    public void joinGroupByCode(String code, RepoCallback<Group> callback) {
+        Map<String, Object> params = new HashMap<>();
+        params.put("p_invite_code", code.trim().toUpperCase());
+        api.joinGroupByCode(params).enqueue(new Callback<Group>() {
+            @Override
+            public void onResponse(Call<Group> call, Response<Group> response) {
+                if (response.isSuccessful() && response.body() != null) {
+                    callback.onSuccess(response.body());
+                } else {
+                    callback.onError("Không tìm thấy nhóm hoặc bạn không thể tham gia (" + response.code() + ")");
+                }
+            }
+
+            @Override
+            public void onFailure(Call<Group> call, Throwable t) {
                 callback.onError("Lỗi kết nối: " + t.getMessage());
             }
         });
@@ -141,6 +139,34 @@ public class GroupRepository {
         });
     }
 
+    public void fetchGroupSplits(List<GroupExpense> expenses, RepoCallback<List<GroupExpenseSplit>> callback) {
+        if (expenses == null || expenses.isEmpty()) {
+            callback.onSuccess(Collections.emptyList());
+            return;
+        }
+        StringBuilder sb = new StringBuilder("in.(");
+        for (int i = 0; i < expenses.size(); i++) {
+            if (i > 0) sb.append(",");
+            sb.append(expenses.get(i).id);
+        }
+        sb.append(")");
+        api.getGroupExpenseSplits(sb.toString()).enqueue(new Callback<List<GroupExpenseSplit>>() {
+            @Override
+            public void onResponse(Call<List<GroupExpenseSplit>> call, Response<List<GroupExpenseSplit>> response) {
+                if (response.isSuccessful() && response.body() != null) {
+                    callback.onSuccess(response.body());
+                } else {
+                    callback.onError("Không tải được chi tiết chia tiền (" + response.code() + ")");
+                }
+            }
+
+            @Override
+            public void onFailure(Call<List<GroupExpenseSplit>> call, Throwable t) {
+                callback.onError("Lỗi kết nối: " + t.getMessage());
+            }
+        });
+    }
+
     public void fetchGroupMembers(String groupId, RepoCallback<List<GroupMember>> callback) {
         api.getGroupMembers("eq." + groupId).enqueue(new Callback<List<GroupMember>>() {
             @Override
@@ -155,6 +181,43 @@ public class GroupRepository {
             @Override
             public void onFailure(Call<List<GroupMember>> call, Throwable t) {
                 callback.onError("Lỗi kết nối: " + t.getMessage());
+            }
+        });
+    }
+
+    public void fetchProfilesMap(List<String> userIds, RepoCallback<Map<String, UserProfile>> callback) {
+        Set<String> unique = new HashSet<>();
+        if (userIds != null) {
+            for (String id : userIds) {
+                if (id != null && !id.isEmpty()) unique.add(id);
+            }
+        }
+        if (unique.isEmpty()) {
+            callback.onSuccess(Collections.emptyMap());
+            return;
+        }
+        StringBuilder sb = new StringBuilder("in.(");
+        int i = 0;
+        for (String id : unique) {
+            if (i++ > 0) sb.append(",");
+            sb.append(id);
+        }
+        sb.append(")");
+        api.getProfilesByIds(sb.toString()).enqueue(new Callback<List<UserProfile>>() {
+            @Override
+            public void onResponse(Call<List<UserProfile>> call, Response<List<UserProfile>> response) {
+                Map<String, UserProfile> map = new HashMap<>();
+                if (response.isSuccessful() && response.body() != null) {
+                    for (UserProfile p : response.body()) {
+                        map.put(p.id, p);
+                    }
+                }
+                callback.onSuccess(map);
+            }
+
+            @Override
+            public void onFailure(Call<List<UserProfile>> call, Throwable t) {
+                callback.onSuccess(Collections.emptyMap());
             }
         });
     }
@@ -199,5 +262,45 @@ public class GroupRepository {
                 callback.onError("Lỗi kết nối: " + t.getMessage());
             }
         });
+    }
+
+    public static Map<String, Long> computeNetBalances(
+            List<GroupMember> members,
+            List<GroupExpense> expenses,
+            List<GroupExpenseSplit> splits,
+            List<Settlement> settlements) {
+        Map<String, Long> net = new HashMap<>();
+        if (members != null) {
+            for (GroupMember m : members) {
+                net.put(m.userId, 0L);
+            }
+        }
+        if (expenses != null) {
+            for (GroupExpense e : expenses) {
+                net.put(e.paidBy, net.getOrDefault(e.paidBy, 0L) + e.totalAmount);
+            }
+        }
+        if (splits != null) {
+            for (GroupExpenseSplit s : splits) {
+                net.put(s.userId, net.getOrDefault(s.userId, 0L) - s.owedAmount);
+            }
+        }
+        if (settlements != null) {
+            for (Settlement st : settlements) {
+                net.put(st.fromUserId, net.getOrDefault(st.fromUserId, 0L) + st.amount);
+                net.put(st.toUserId, net.getOrDefault(st.toUserId, 0L) - st.amount);
+            }
+        }
+        return net;
+    }
+
+    public static String displayName(Map<String, UserProfile> profiles, String userId) {
+        if (profiles != null && profiles.containsKey(userId)) {
+            UserProfile p = profiles.get(userId);
+            if (p != null && p.fullName != null && !p.fullName.trim().isEmpty()) {
+                return p.fullName;
+            }
+        }
+        return userId != null && userId.length() > 8 ? userId.substring(0, 8) : String.valueOf(userId);
     }
 }

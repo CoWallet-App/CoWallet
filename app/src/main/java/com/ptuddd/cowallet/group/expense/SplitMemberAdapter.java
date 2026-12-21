@@ -1,6 +1,7 @@
 package com.ptuddd.cowallet.group.expense;
 
 import android.text.Editable;
+import android.text.InputType;
 import android.text.TextWatcher;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -10,10 +11,13 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.ptuddd.cowallet.core.model.GroupMember;
+import com.ptuddd.cowallet.core.model.UserProfile;
 import com.ptuddd.cowallet.databinding.ItemGroupSplitMemberBinding;
+import com.ptuddd.cowallet.group.list.GroupRepository;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 public class SplitMemberAdapter extends RecyclerView.Adapter<SplitMemberAdapter.ViewHolder> {
 
@@ -21,7 +25,7 @@ public class SplitMemberAdapter extends RecyclerView.Adapter<SplitMemberAdapter.
         public final String userId;
         public final String displayName;
         public boolean selected = true;
-        public long inputValue = 0;
+        public double inputValue = 0;
 
         public MemberSplitItem(String userId, String displayName) {
             this.userId = userId;
@@ -30,21 +34,24 @@ public class SplitMemberAdapter extends RecyclerView.Adapter<SplitMemberAdapter.
     }
 
     private final List<MemberSplitItem> items = new ArrayList<>();
-    private String splitMode = "equal";
+    private String splitMode = "EQUAL";
 
-    public void setMembers(List<GroupMember> members) {
+    public void setMembers(List<GroupMember> members, Map<String, UserProfile> profiles) {
         items.clear();
         if (members != null) {
             for (GroupMember m : members) {
-                String shortId = m.userId != null && m.userId.length() > 8
-                        ? m.userId.substring(0, 8) : m.userId;
-                items.add(new MemberSplitItem(m.userId, "Thành viên " + shortId));
+                items.add(new MemberSplitItem(m.userId, GroupRepository.displayName(profiles, m.userId)));
             }
         }
         notifyDataSetChanged();
     }
 
     public void setSplitMode(String mode) {
+        if (!mode.equals(this.splitMode)) {
+            for (MemberSplitItem item : items) {
+                item.inputValue = 0;
+            }
+        }
         this.splitMode = mode;
         notifyDataSetChanged();
     }
@@ -69,11 +76,16 @@ public class SplitMemberAdapter extends RecyclerView.Adapter<SplitMemberAdapter.
         holder.binding.cbMemberSelected.setChecked(item.selected);
         holder.binding.cbMemberSelected.setOnCheckedChangeListener((b, isChecked) -> item.selected = isChecked);
 
-        if ("equal".equals(splitMode)) {
+        if ("EQUAL".equals(splitMode)) {
             holder.binding.etMemberShare.setVisibility(View.GONE);
         } else {
             holder.binding.etMemberShare.setVisibility(View.VISIBLE);
-            holder.binding.etMemberShare.setHint("percent".equals(splitMode) ? "%" : "VNĐ");
+            boolean isPercent = "PERCENT".equals(splitMode);
+            holder.binding.etMemberShare.setHint(isPercent ? "%" : "VNĐ");
+            holder.binding.etMemberShare.setInputType(isPercent
+                    ? (InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL)
+                    : InputType.TYPE_CLASS_NUMBER);
+
             if (holder.watcher != null) {
                 holder.binding.etMemberShare.removeTextChangedListener(holder.watcher);
             }
@@ -84,7 +96,7 @@ public class SplitMemberAdapter extends RecyclerView.Adapter<SplitMemberAdapter.
                 @Override
                 public void afterTextChanged(Editable s) {
                     try {
-                        item.inputValue = s.length() > 0 ? Long.parseLong(s.toString().trim()) : 0;
+                        item.inputValue = s.length() > 0 ? Double.parseDouble(s.toString().trim()) : 0;
                     } catch (NumberFormatException e) {
                         item.inputValue = 0;
                     }

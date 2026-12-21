@@ -9,13 +9,15 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.ptuddd.cowallet.core.model.GroupExpense;
+import com.ptuddd.cowallet.core.model.GroupExpenseSplit;
 import com.ptuddd.cowallet.core.model.GroupMember;
 import com.ptuddd.cowallet.core.model.Settlement;
+import com.ptuddd.cowallet.core.model.UserProfile;
 import com.ptuddd.cowallet.core.utils.NavConstants;
 import com.ptuddd.cowallet.databinding.ActivityGroupDebtBinding;
 import com.ptuddd.cowallet.group.list.GroupRepository;
 
-import java.util.HashMap;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -51,56 +53,60 @@ public class GroupDebtActivity extends AppCompatActivity {
                 repository.fetchGroupExpenses(groupId, new GroupRepository.RepoCallback<List<GroupExpense>>() {
                     @Override
                     public void onSuccess(List<GroupExpense> expenses) {
-                        repository.fetchSettlements(groupId, new GroupRepository.RepoCallback<List<Settlement>>() {
+                        repository.fetchGroupSplits(expenses, new GroupRepository.RepoCallback<List<GroupExpenseSplit>>() {
                             @Override
-                            public void onSuccess(List<Settlement> settlements) {
-                                computeSuggestions(members, expenses, settlements);
+                            public void onSuccess(List<GroupExpenseSplit> splits) {
+                                repository.fetchSettlements(groupId, new GroupRepository.RepoCallback<List<Settlement>>() {
+                                    @Override
+                                    public void onSuccess(List<Settlement> settlements) {
+                                        List<String> ids = new ArrayList<>();
+                                        for (GroupMember m : members) ids.add(m.userId);
+                                        repository.fetchProfilesMap(ids, new GroupRepository.RepoCallback<Map<String, UserProfile>>() {
+                                            @Override
+                                            public void onSuccess(Map<String, UserProfile> profiles) {
+                                                if (isFinishing() || isDestroyed()) return;
+                                                Map<String, Long> net = GroupRepository.computeNetBalances(members, expenses, splits, settlements);
+                                                List<DebtSimplifier.TransferSuggestion> suggestions = DebtSimplifier.simplify(net);
+                                                adapter.submitList(suggestions, profiles);
+                                                binding.tvTransferCount.setText(suggestions.size() + " giao dịch tối ưu");
+                                                binding.tvAllSettled.setVisibility(suggestions.isEmpty() ? View.VISIBLE : View.GONE);
+                                                binding.rvDebtSuggestions.setVisibility(suggestions.isEmpty() ? View.GONE : View.VISIBLE);
+                                            }
+
+                                            @Override public void onError(String message) {}
+                                        });
+                                    }
+
+                                    @Override
+                                    public void onError(String message) {
+                                        if (!isFinishing() && !isDestroyed())
+                                            Toast.makeText(GroupDebtActivity.this, message, Toast.LENGTH_SHORT).show();
+                                    }
+                                });
                             }
 
                             @Override
                             public void onError(String message) {
-                                Toast.makeText(GroupDebtActivity.this, message, Toast.LENGTH_SHORT).show();
+                                if (!isFinishing() && !isDestroyed())
+                                    Toast.makeText(GroupDebtActivity.this, message, Toast.LENGTH_SHORT).show();
                             }
                         });
                     }
 
                     @Override
                     public void onError(String message) {
-                        Toast.makeText(GroupDebtActivity.this, message, Toast.LENGTH_SHORT).show();
+                        if (!isFinishing() && !isDestroyed())
+                            Toast.makeText(GroupDebtActivity.this, message, Toast.LENGTH_SHORT).show();
                     }
                 });
             }
 
             @Override
             public void onError(String message) {
-                Toast.makeText(GroupDebtActivity.this, message, Toast.LENGTH_SHORT).show();
+                if (!isFinishing() && !isDestroyed())
+                    Toast.makeText(GroupDebtActivity.this, message, Toast.LENGTH_SHORT).show();
             }
         });
-    }
-
-    private void computeSuggestions(List<GroupMember> members, List<GroupExpense> expenses, List<Settlement> settlements) {
-        Map<String, Long> net = new HashMap<>();
-        for (GroupMember m : members) {
-            net.put(m.userId, 0L);
-        }
-        int memberCount = Math.max(1, members.size());
-        for (GroupExpense e : expenses) {
-            net.put(e.paidBy, net.getOrDefault(e.paidBy, 0L) + e.totalAmount);
-            long perPerson = e.totalAmount / memberCount;
-            for (GroupMember m : members) {
-                net.put(m.userId, net.getOrDefault(m.userId, 0L) - perPerson);
-            }
-        }
-        for (Settlement s : settlements) {
-            net.put(s.fromUserId, net.getOrDefault(s.fromUserId, 0L) + s.amount);
-            net.put(s.toUserId, net.getOrDefault(s.toUserId, 0L) - s.amount);
-        }
-
-        List<DebtSimplifier.TransferSuggestion> suggestions = DebtSimplifier.simplify(net);
-        adapter.submitList(suggestions);
-        binding.tvTransferCount.setText(suggestions.size() + " giao dịch tối ưu");
-        binding.tvAllSettled.setVisibility(suggestions.isEmpty() ? View.VISIBLE : View.GONE);
-        binding.rvDebtSuggestions.setVisibility(suggestions.isEmpty() ? View.GONE : View.VISIBLE);
     }
 
     private void confirmSettle(DebtSimplifier.TransferSuggestion s) {
@@ -112,12 +118,14 @@ public class GroupDebtActivity extends AppCompatActivity {
                                 new GroupRepository.RepoCallback<Void>() {
                                     @Override
                                     public void onSuccess(Void data) {
+                                        if (isFinishing() || isDestroyed()) return;
                                         Toast.makeText(GroupDebtActivity.this, "Đã gạch nợ thành công!", Toast.LENGTH_SHORT).show();
                                         loadAndSimplify();
                                     }
 
                                     @Override
                                     public void onError(String message) {
+                                        if (isFinishing() || isDestroyed()) return;
                                         Toast.makeText(GroupDebtActivity.this, message, Toast.LENGTH_SHORT).show();
                                     }
                                 }))

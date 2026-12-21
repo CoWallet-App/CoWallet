@@ -10,12 +10,16 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.ptuddd.cowallet.core.model.UserProfile;
 import com.ptuddd.cowallet.databinding.ItemGroupDebtBinding;
+import com.ptuddd.cowallet.group.list.GroupRepository;
 
 import java.text.NumberFormat;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 public class DebtSuggestionAdapter extends RecyclerView.Adapter<DebtSuggestionAdapter.ViewHolder> {
 
@@ -24,6 +28,7 @@ public class DebtSuggestionAdapter extends RecyclerView.Adapter<DebtSuggestionAd
     }
 
     private final List<DebtSimplifier.TransferSuggestion> items = new ArrayList<>();
+    private final Map<String, UserProfile> profiles = new HashMap<>();
     private final OnSettleClickListener listener;
     private final NumberFormat vndFormat = NumberFormat.getInstance(new Locale("vi", "VN"));
 
@@ -31,9 +36,11 @@ public class DebtSuggestionAdapter extends RecyclerView.Adapter<DebtSuggestionAd
         this.listener = listener;
     }
 
-    public void submitList(List<DebtSimplifier.TransferSuggestion> list) {
+    public void submitList(List<DebtSimplifier.TransferSuggestion> list, Map<String, UserProfile> profileMap) {
         items.clear();
         if (list != null) items.addAll(list);
+        profiles.clear();
+        if (profileMap != null) profiles.putAll(profileMap);
         notifyDataSetChanged();
     }
 
@@ -48,17 +55,31 @@ public class DebtSuggestionAdapter extends RecyclerView.Adapter<DebtSuggestionAd
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         DebtSimplifier.TransferSuggestion item = items.get(position);
-        String fromShort = item.fromUserId.length() > 6 ? item.fromUserId.substring(0, 6) : item.fromUserId;
-        String toShort = item.toUserId.length() > 6 ? item.toUserId.substring(0, 6) : item.toUserId;
+        String fromName = GroupRepository.displayName(profiles, item.fromUserId);
+        String toName = GroupRepository.displayName(profiles, item.toUserId);
 
-        holder.binding.tvDebtFlow.setText(fromShort + " → " + toShort);
+        holder.binding.tvDebtFlow.setText(fromName + " → " + toName);
         holder.binding.tvDebtAmount.setText(vndFormat.format(item.amount) + " đ");
-        holder.binding.tvReceiverBank.setText("STK người nhận: xem hồ sơ " + toShort);
 
+        UserProfile receiver = profiles.get(item.toUserId);
+        String bankText = "Chưa cập nhật STK";
+        String copyValue = "";
+        if (receiver != null && receiver.bankAccountNo != null && !receiver.bankAccountNo.trim().isEmpty()) {
+            String bank = receiver.bankName != null ? receiver.bankName + " • " : "";
+            bankText = bank + receiver.bankAccountNo;
+            copyValue = receiver.bankAccountNo;
+        }
+        holder.binding.tvReceiverBank.setText(bankText);
+
+        String finalCopy = copyValue;
         holder.binding.btnCopyBank.setOnClickListener(v -> {
+            if (finalCopy.isEmpty()) {
+                Toast.makeText(v.getContext(), "Người nhận chưa cập nhật STK", Toast.LENGTH_SHORT).show();
+                return;
+            }
             ClipboardManager cm = (ClipboardManager) v.getContext().getSystemService(Context.CLIPBOARD_SERVICE);
-            cm.setPrimaryClip(ClipData.newPlainText("Receiver ID", item.toUserId));
-            Toast.makeText(v.getContext(), "Đã sao chép thông tin người nhận", Toast.LENGTH_SHORT).show();
+            cm.setPrimaryClip(ClipData.newPlainText("Bank Account", finalCopy));
+            Toast.makeText(v.getContext(), "Đã sao chép STK: " + finalCopy, Toast.LENGTH_SHORT).show();
         });
 
         holder.binding.btnSettleNow.setOnClickListener(v -> {

@@ -5,6 +5,7 @@ import com.ptuddd.cowallet.core.model.GroupExpense;
 import com.ptuddd.cowallet.core.model.GroupExpenseSplit;
 import com.ptuddd.cowallet.core.model.GroupMember;
 import com.ptuddd.cowallet.core.model.Settlement;
+import com.ptuddd.cowallet.core.model.UserProfile;
 
 import java.util.List;
 import java.util.Map;
@@ -14,6 +15,7 @@ import retrofit2.http.Body;
 import retrofit2.http.DELETE;
 import retrofit2.http.GET;
 import retrofit2.http.Header;
+import retrofit2.http.PATCH;
 import retrofit2.http.POST;
 import retrofit2.http.Query;
 
@@ -25,23 +27,26 @@ public interface GroupApi {
     @GET("rest/v1/groups")
     Call<List<Group>> getGroups(@Query("order") String order);
 
-    @GET("rest/v1/groups")
-    Call<List<Group>> findGroupByInviteCode(@Query("invite_code") String inviteCodeFilter);
-
     @POST("rest/v1/groups")
     Call<List<Group>> createGroup(
             @Header("Prefer") String prefer,
-            @Body Group group
+            @Body Map<String, Object> body
     );
+
+    @PATCH("rest/v1/groups")
+    Call<Void> updateGroup(
+            @Query("id") String idFilter,
+            @Body Map<String, Object> body
+    );
+
+    @POST("rest/v1/rpc/join_group_by_code")
+    Call<Group> joinGroupByCode(@Body Map<String, Object> params);
 
     @GET("rest/v1/group_members")
     Call<List<GroupMember>> getGroupMembers(@Query("group_id") String groupIdFilter);
 
-    @POST("rest/v1/group_members")
-    Call<List<GroupMember>> addGroupMember(
-            @Header("Prefer") String prefer,
-            @Body GroupMember member
-    );
+    @GET("rest/v1/profiles")
+    Call<List<UserProfile>> getProfilesByIds(@Query("id") String idInFilter);
 
     @DELETE("rest/v1/group_members")
     Call<Void> leaveGroup(
@@ -58,17 +63,29 @@ public interface GroupApi {
     @POST("rest/v1/group_expenses")
     Call<List<GroupExpense>> createGroupExpense(
             @Header("Prefer") String prefer,
-            @Body GroupExpense expense
+            @Body Map<String, Object> body
     );
+
+    @PATCH("rest/v1/group_expenses")
+    Call<Void> updateGroupExpense(
+            @Query("id") String idFilter,
+            @Body Map<String, Object> body
+    );
+
+    @DELETE("rest/v1/group_expenses")
+    Call<Void> deleteGroupExpense(@Query("id") String idFilter);
 
     @GET("rest/v1/group_expense_splits")
-    Call<List<GroupExpenseSplit>> getGroupExpenseSplits(@Query("expense_id") String expenseIdFilter);
+    Call<List<GroupExpenseSplit>> getGroupExpenseSplits(@Query("expense_id") String expenseIdInFilter);
 
     @POST("rest/v1/group_expense_splits")
-    Call<List<GroupExpenseSplit>> createGroupExpenseSplits(
+    Call<Void> createGroupExpenseSplits(
             @Header("Prefer") String prefer,
-            @Body List<GroupExpenseSplit> splits
+            @Body List<Map<String, Object>> splits
     );
+
+    @DELETE("rest/v1/group_expense_splits")
+    Call<Void> deleteGroupExpenseSplits(@Query("expense_id") String expenseIdFilter);
 
     @GET("rest/v1/settlements")
     Call<List<Settlement>> getSettlements(

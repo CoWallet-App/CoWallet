@@ -1,5 +1,6 @@
 package com.ptuddd.cowallet.group.detail;
 
+import android.app.AlertDialog;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -11,15 +12,19 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
+import com.ptuddd.cowallet.core.model.GroupExpense;
+import com.ptuddd.cowallet.core.model.GroupExpenseSplit;
 import com.ptuddd.cowallet.core.model.GroupMember;
-import com.ptuddd.cowallet.core.network.ApiClient;
+import com.ptuddd.cowallet.core.model.Settlement;
+import com.ptuddd.cowallet.core.model.UserProfile;
 import com.ptuddd.cowallet.core.session.SessionManager;
 import com.ptuddd.cowallet.core.utils.NavConstants;
 import com.ptuddd.cowallet.databinding.FragmentGroupMembersBinding;
-import com.ptuddd.cowallet.group.GroupApi;
 import com.ptuddd.cowallet.group.list.GroupRepository;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import retrofit2.Call;
 import retrofit2.Callback;
@@ -56,29 +61,86 @@ public class GroupMembersFragment extends Fragment {
         binding.rvMembers.setLayoutManager(new LinearLayoutManager(requireContext()));
         binding.rvMembers.setAdapter(adapter);
 
-        binding.btnLeaveGroup.setOnClickListener(v -> leaveGroup());
+        binding.btnLeaveGroup.setOnClickListener(v -> confirmLeaveGroup());
         reload();
     }
 
     public void reload() {
-        if (groupId == null || !isAdded()) return;
+        if (groupId == null || !isAdded() || binding == null) return;
         repository.fetchGroupMembers(groupId, new GroupRepository.RepoCallback<List<GroupMember>>() {
             @Override
             public void onSuccess(List<GroupMember> data) {
-                if (!isAdded()) return;
-                adapter.submitList(data);
+                if (!isAdded() || binding == null) return;
+                List<String> ids = new ArrayList<>();
+                for (GroupMember m : data) ids.add(m.userId);
+                repository.fetchProfilesMap(ids, new GroupRepository.RepoCallback<Map<String, UserProfile>>() {
+                    @Override
+                    public void onSuccess(Map<String, UserProfile> profiles) {
+                        if (!isAdded() || binding == null) return;
+                        adapter.submitList(data, profiles);
+                    }
+
+                    @Override public void onError(String message) {}
+                });
             }
 
-            @Override
-            public void onError(String message) {
-            }
+            @Override public void onError(String message) {}
         });
     }
 
-    private void leaveGroup() {
+    private void confirmLeaveGroup() {
+        new AlertDialog.Builder(requireContext())
+                .setTitle("Rời khỏi nhóm")
+                .setMessage("Bạn chỉ có thể rời nhóm khi đã thanh toán hết công nợ. Tiếp tục kiểm tra?")
+                .setPositiveButton("Rời nhóm", (d, w) -> checkDebtAndLeave())
+                .setNegativeButton("Hủy", null)
+                .show();
+    }
+
+    private void checkDebtAndLeave() {
         String userId = SessionManager.getInstance(requireContext()).getUserId();
-        GroupApi api = ApiClient.getRetrofit(requireContext()).create(GroupApi.class);
-        api.leaveGroup("eq." + groupId, "eq." + userId).enqueue(new Callback<Void>() {
+        repository.fetchGroupMembers(groupId, new GroupRepository.RepoCallback<List<GroupMember>>() {
+            @Override
+            public void onSuccess(List<GroupMember> members) {
+                repository.fetchGroupExpenses(groupId, new GroupRepository.RepoCallback<List<GroupExpense>>() {
+                    @Override
+                    public void onSuccess(List<GroupExpense> expenses) {
+                        repository.fetchGroupSplits(expenses, new GroupRepository.RepoCallback<List<GroupExpenseSplit>>() {
+                            @Override
+                            public void onSuccess(List<GroupExpenseSplit> splits) {
+                                repository.fetchSettlements(groupId, new GroupRepository.RepoCallback<List<Settlement>>() {
+                                    @Override
+                                    public void onSuccess(List<Settlement> settlements) {
+                                        if (!isAdded()) return;
+                                        Map<String, Long> net = GroupRepository.computeNetBalances(members, expenses, splits, settlements);
+                                        long myNet = net.getOrDefault(userId, 0L);
+                                        if (myNet != 0) {
+                                            Toast.makeText(requireContext(),
+                                                    "Bạn chưa hết nợ trong nhóm (số dư: " + myNet + " đ). Hãy thanh toán trước khi rời!",
+                                                    Toast.LENGTH_LONG).show();
+                                            return;
+                                        }
+                                        performLeave(userId);
+                                    }
+
+                                    @Override public void onError(String m) {}
+                                });
+                            }
+
+                            @Override public void onError(String m) {}
+                        });
+                    }
+
+                    @Override public void onError(String m) {}
+                });
+            }
+
+            @Override public void onError(String m) {}
+        });
+    }
+
+    private void performLeave(String userId) {
+        repository.getApi().leaveGroup("eq." + groupId, "eq." + userId).enqueue(new Callback<Void>() {
             @Override
             public void onResponse(Call<Void> call, Response<Void> response) {
                 if (!isAdded()) return;
