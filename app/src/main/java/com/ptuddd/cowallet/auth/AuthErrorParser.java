@@ -70,6 +70,12 @@ public final class AuthErrorParser {
         if (lower.contains("different from the old password") || lower.contains("same_password")) {
             return "Mật khẩu mới phải khác mật khẩu hiện tại";
         }
+        if (lower.contains("unsupported provider") || lower.contains("provider is not enabled")) {
+            return "Đăng nhập Google chưa được bật trên Supabase Dashboard";
+        }
+        if (lower.contains("access_denied")) {
+            return "Bạn đã hủy đăng nhập Google";
+        }
         return raw;
     }
 

@@ -184,18 +184,12 @@ public class WalletFormActivity extends AppCompatActivity {
         repository.getWalletById(walletId, new ResultCallback<Wallet>() {
             @Override
             public void onSuccess(Wallet wallet) {
-                if (isFinishing() || isDestroyed()) {
-                    return;
-                }
                 setLoading(false);
                 bindWallet(wallet);
             }
 
             @Override
             public void onError(String message) {
-                if (isFinishing() || isDestroyed()) {
-                    return;
-                }
                 setLoading(false);
                 Toast.makeText(WalletFormActivity.this, message, Toast.LENGTH_LONG).show();
                 finish();
@@ -253,9 +247,6 @@ public class WalletFormActivity extends AppCompatActivity {
         ResultCallback<Wallet> callback = new ResultCallback<Wallet>() {
             @Override
             public void onSuccess(Wallet data) {
-                if (isFinishing() || isDestroyed()) {
-                    return;
-                }
                 setLoading(false);
                 Toast.makeText(WalletFormActivity.this, R.string.m1_wallet_saved, Toast.LENGTH_SHORT).show();
                 setResult(RESULT_OK);
@@ -264,9 +255,6 @@ public class WalletFormActivity extends AppCompatActivity {
 
             @Override
             public void onError(String message) {
-                if (isFinishing() || isDestroyed()) {
-                    return;
-                }
                 setLoading(false);
                 Toast.makeText(WalletFormActivity.this, message, Toast.LENGTH_LONG).show();
             }
@@ -296,9 +284,6 @@ public class WalletFormActivity extends AppCompatActivity {
         repository.deleteWallet(editingWalletId, new ResultCallback<Void>() {
             @Override
             public void onSuccess(Void data) {
-                if (isFinishing() || isDestroyed()) {
-                    return;
-                }
                 setLoading(false);
                 Toast.makeText(WalletFormActivity.this, R.string.m1_wallet_deleted, Toast.LENGTH_SHORT).show();
                 setResult(RESULT_OK);
@@ -307,9 +292,6 @@ public class WalletFormActivity extends AppCompatActivity {
 
             @Override
             public void onError(String message) {
-                if (isFinishing() || isDestroyed()) {
-                    return;
-                }
                 setLoading(false);
                 Toast.makeText(WalletFormActivity.this, message, Toast.LENGTH_LONG).show();
             }

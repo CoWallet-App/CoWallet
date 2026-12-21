@@ -145,6 +145,7 @@
                 android:paddingTop="8dp"
                 android:paddingBottom="16dp">
 
+                <!-- Hero Card Tổng tài sản -->
                 <com.google.android.material.card.MaterialCardView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -185,17 +186,6 @@
                                 android:textColor="@color/cw_on_primary"
                                 android:textSize="27sp"
                                 android:textStyle="bold" />
-
-                            <TextView
-                                android:id="@+id/tvM1AssetBreakdown"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="3dp"
-                                android:alpha="0.9"
-                                android:lineSpacingExtra="2dp"
-                                android:maxLines="2"
-                                android:textColor="@color/cw_on_primary"
-                                android:textSize="11.5sp" />
 
                             <LinearLayout
                                 android:id="@+id/btnM1TransferWallet"
@@ -238,6 +228,7 @@
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
+                <!-- Khu vực DANH SÁCH VÍ -->
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -283,6 +274,7 @@
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
+                <!-- Khu vực MỤC TIÊU TIẾT KIỆM (Gold Card) -->
                 <com.google.android.material.card.MaterialCardView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"

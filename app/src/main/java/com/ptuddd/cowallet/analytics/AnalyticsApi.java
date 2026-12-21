@@ -1,7 +1,6 @@
 package com.ptuddd.cowallet.analytics;
 
-import com.ptuddd.cowallet.core.model.Budget;
-import com.ptuddd.cowallet.core.model.Category;
+import com.ptuddd.cowallet.core.model.GroupExpense;
 import com.ptuddd.cowallet.core.model.Transaction;
 
 import java.util.List;
@@ -10,6 +9,9 @@ import retrofit2.Call;
 import retrofit2.http.GET;
 import retrofit2.http.Query;
 
+/**
+ * Retrofit API dùng cho cụm chức năng Báo cáo & Thống kê (TV4 phụ trách).
+ */
 public interface AnalyticsApi {
 
     @GET("rest/v1/transactions")
@@ -19,14 +21,9 @@ public interface AnalyticsApi {
             @Query("order") String order
     );
 
-    @GET("rest/v1/categories")
-    Call<List<Category>> getCategories(
-            @Query("or") String userFilter
-    );
-
-    @GET("rest/v1/budgets")
-    Call<List<Budget>> getBudgets(
-            @Query("user_id") String userIdFilter,
+    @GET("rest/v1/group_expenses")
+    Call<List<GroupExpense>> getGroupExpensesForStats(
+            @Query("group_id") String groupIdFilter,
             @Query("order") String order
     );
 }

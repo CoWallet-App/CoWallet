@@ -70,9 +70,6 @@ public class ResetPasswordActivity extends AppCompatActivity {
         repository.updatePasswordWithRecoveryToken(recoveryAccessToken, newPassword, new ResultCallback<Void>() {
             @Override
             public void onSuccess(Void data) {
-                if (isFinishing() || isDestroyed()) {
-                    return;
-                }
                 setLoading(false);
                 Toast.makeText(ResetPasswordActivity.this, R.string.m1_reset_password_success, Toast.LENGTH_LONG).show();
                 Intent loginIntent = new Intent(ResetPasswordActivity.this, LoginActivity.class);
@@ -86,9 +83,6 @@ public class ResetPasswordActivity extends AppCompatActivity {
 
             @Override
             public void onError(String message) {
-                if (isFinishing() || isDestroyed()) {
-                    return;
-                }
                 setLoading(false);
                 Toast.makeText(ResetPasswordActivity.this, message, Toast.LENGTH_LONG).show();
             }

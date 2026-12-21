@@ -63,6 +63,63 @@ public class LoginRepository {
         });
     }
 
+    public void completeGooglePkceLogin(String authCode, String codeVerifier, ResultCallback<AuthResponse> callback) {
+        if (authCode == null || authCode.isEmpty() || codeVerifier == null || codeVerifier.isEmpty()) {
+            callback.onError("Phiên xác thực Google không hợp lệ, vui lòng thử lại");
+            return;
+        }
+        Map<String, String> body = new HashMap<>();
+        body.put("auth_code", authCode);
+        body.put("code_verifier", codeVerifier);
+
+        authApi.exchangePkceCode(body).enqueue(new Callback<AuthResponse>() {
+            @Override
+            public void onResponse(@NonNull Call<AuthResponse> call, @NonNull Response<AuthResponse> response) {
+                if (response.isSuccessful()
+                        && response.body() != null
+                        && response.body().accessToken != null
+                        && !response.body().accessToken.isEmpty()
+                        && response.body().user != null) {
+                    handleAuthenticatedOAuthSession(response.body(), callback);
+                } else {
+                    callback.onError(AuthErrorParser.parse(response, "Đăng nhập Google thất bại"));
+                }
+            }
+
+            @Override
+            public void onFailure(@NonNull Call<AuthResponse> call, @NonNull Throwable t) {
+                callback.onError(t.getMessage() != null ? t.getMessage() : "Lỗi kết nối mạng");
+            }
+        });
+    }
+
+    public void completeGoogleImplicitLogin(String accessToken, String refreshToken, ResultCallback<AuthResponse> callback) {
+        if (accessToken == null || accessToken.isEmpty()) {
+            callback.onError("Không nhận được token từ Google");
+            return;
+        }
+
+        authApi.getCurrentUser("Bearer " + accessToken).enqueue(new Callback<AuthResponse.AuthUser>() {
+            @Override
+            public void onResponse(@NonNull Call<AuthResponse.AuthUser> call, @NonNull Response<AuthResponse.AuthUser> response) {
+                if (response.isSuccessful() && response.body() != null && response.body().id != null) {
+                    AuthResponse auth = new AuthResponse();
+                    auth.accessToken = accessToken;
+                    auth.refreshToken = refreshToken != null ? refreshToken : "";
+                    auth.user = response.body();
+                    handleAuthenticatedOAuthSession(auth, callback);
+                } else {
+                    callback.onError(AuthErrorParser.parse(response, "Không lấy được thông tin tài khoản Google"));
+                }
+            }
+
+            @Override
+            public void onFailure(@NonNull Call<AuthResponse.AuthUser> call, @NonNull Throwable t) {
+                callback.onError(t.getMessage() != null ? t.getMessage() : "Lỗi kết nối mạng");
+            }
+        });
+    }
+
     public interface SessionRefreshCallback {
         void onSuccess(AuthResponse data);
 
@@ -128,6 +185,8 @@ public class LoginRepository {
                     return;
                 }
 
+                // Nếu TokenAuthenticator vừa xoay vòng refresh_token trong lúc request này đang chạy,
+                // phiên hiện tại vẫn hợp lệ nên không được đá user ra màn hình đăng nhập.
                 String latestRefresh = sessionManager.getRefreshToken();
                 if (sessionManager.isLoggedIn()
                         && latestRefresh != null
@@ -169,6 +228,68 @@ public class LoginRepository {
         });
     }
 
+    private void handleAuthenticatedOAuthSession(AuthResponse auth, ResultCallback<AuthResponse> callback) {
+        String fallbackName = resolveDisplayName(auth.user);
+        sessionManager.saveSession(
+                auth.accessToken,
+                auth.refreshToken,
+                auth.user.id,
+                auth.user.email,
+                fallbackName
+        );
+        syncOrCreateOAuthProfile(auth, fallbackName, callback);
+    }
+
+    private void syncOrCreateOAuthProfile(AuthResponse auth, String fallbackName, ResultCallback<AuthResponse> callback) {
+        profileApi.getProfile("eq." + auth.user.id).enqueue(new Callback<List<UserProfile>>() {
+            @Override
+            public void onResponse(@NonNull Call<List<UserProfile>> call, @NonNull Response<List<UserProfile>> response) {
+                if (response.isSuccessful() && response.body() != null && !response.body().isEmpty()) {
+                    UserProfile existing = response.body().get(0);
+                    String name = (existing.fullName != null && !existing.fullName.trim().isEmpty())
+                            ? existing.fullName.trim()
+                            : fallbackName;
+                    sessionManager.saveSession(
+                            auth.accessToken,
+                            auth.refreshToken,
+                            auth.user.id,
+                            auth.user.email,
+                            name
+                    );
+                    callback.onSuccess(auth);
+                    return;
+                }
+
+                Map<String, Object> fields = new HashMap<>();
+                fields.put("id", auth.user.id);
+                fields.put("email", auth.user.email);
+                fields.put("full_name", fallbackName);
+                String avatarUrl = auth.user.getMetadataAvatarUrl();
+                if (!avatarUrl.isEmpty()) {
+                    fields.put("avatar_url", avatarUrl);
+                }
+
+                profileApi.upsertProfile("resolution=merge-duplicates,return=representation", fields)
+                        .enqueue(new Callback<List<UserProfile>>() {
+                            @Override
+                            public void onResponse(@NonNull Call<List<UserProfile>> call, @NonNull Response<List<UserProfile>> upsertResp) {
+                                callback.onSuccess(auth);
+                            }
+
+                            @Override
+                            public void onFailure(@NonNull Call<List<UserProfile>> call, @NonNull Throwable t) {
+                                callback.onSuccess(auth);
+                            }
+                        });
+            }
+
+            @Override
+            public void onFailure(@NonNull Call<List<UserProfile>> call, @NonNull Throwable t) {
+                callback.onSuccess(auth);
+            }
+        });
+    }
+
     private void syncProfileName(AuthResponse auth, ResultCallback<AuthResponse> callback) {
         profileApi.getProfile("eq." + auth.user.id).enqueue(new Callback<List<UserProfile>>() {
             @Override
@@ -192,5 +313,16 @@ public class LoginRepository {
                 callback.onSuccess(auth);
             }
         });
+    }
+
+    private String resolveDisplayName(AuthResponse.AuthUser user) {
+        String metadataName = user.getMetadataFullName();
+        if (!metadataName.isEmpty()) {
+            return metadataName;
+        }
+        if (user.email != null && user.email.contains("@")) {
+            return user.email.substring(0, user.email.indexOf('@'));
+        }
+        return "Người dùng CoWallet";
     }
 }

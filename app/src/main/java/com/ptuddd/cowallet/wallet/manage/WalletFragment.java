@@ -40,6 +40,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+/**
+ * Tab Ví tiền & Mục tiêu tiết kiệm (Module 1).
+ */
 public class WalletFragment extends Fragment {
 
     private FragmentWalletManageBinding binding;
@@ -52,12 +55,11 @@ public class WalletFragment extends Fragment {
     private final List<SavingGoal> cachedGoals = new ArrayList<>();
     private String searchQuery = "";
     private int pendingRequests = 0;
-    private boolean skipNextResumeRefresh = false;
+    private boolean wasLoggedIn = false;
 
     private final ActivityResultLauncher<Intent> formLauncher =
             registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
                 if (result.getResultCode() == Activity.RESULT_OK) {
-                    skipNextResumeRefresh = true;
                     refreshWalletData();
                 }
             });
@@ -81,7 +83,7 @@ public class WalletFragment extends Fragment {
         sessionManager = SessionManager.getInstance(context);
         walletRepository = new WalletRepository(context);
         savingGoalRepository = new SavingGoalRepository(context);
-        skipNextResumeRefresh = true;
+        wasLoggedIn = sessionManager.isLoggedIn();
 
         setupRecyclerViews();
         setupListeners();
@@ -95,14 +97,12 @@ public class WalletFragment extends Fragment {
         if (binding == null) {
             return;
         }
+        boolean loggedIn = sessionManager.isLoggedIn();
         renderSessionState();
-        if (skipNextResumeRefresh) {
-            skipNextResumeRefresh = false;
-            return;
-        }
-        if (sessionManager.isLoggedIn()) {
+        if (loggedIn && !wasLoggedIn) {
             refreshWalletData();
         }
+        wasLoggedIn = loggedIn;
     }
 
     private void setupRecyclerViews() {
@@ -118,7 +118,7 @@ public class WalletFragment extends Fragment {
             @Override
             public void onGoalClick(SavingGoal goal) {
                 Intent intent = new Intent(requireContext(), SavingGoalFormActivity.class);
-                intent.putExtra(NavConstants.EXTRA_SAVING_GOAL_ID, goal.id);
+                intent.putExtra(SavingGoalFormActivity.EXTRA_SAVING_GOAL_ID, goal.id);
                 formLauncher.launch(intent);
             }
 
@@ -240,9 +240,9 @@ public class WalletFragment extends Fragment {
 
     private void renderSessionState() {
         if (!sessionManager.isLoggedIn()) {
+            binding.tvM1TotalBalance.setText(CurrencyUtils.formatVnd(0L));
             cachedWallets.clear();
             cachedGoals.clear();
-            updateAssetHeroSummary();
             applyFilteredLists();
         }
     }
@@ -309,7 +309,12 @@ public class WalletFragment extends Fragment {
         if (wallets != null) {
             cachedWallets.addAll(wallets);
         }
-        updateAssetHeroSummary();
+
+        long total = 0L;
+        for (Wallet wallet : cachedWallets) {
+            total += wallet.balance;
+        }
+        binding.tvM1TotalBalance.setText(CurrencyUtils.formatVnd(total));
         applyFilteredLists();
     }
 
@@ -329,29 +334,7 @@ public class WalletFragment extends Fragment {
         } else {
             binding.tvM1GoldBadge.setText(completedCount + "/" + cachedGoals.size() + " hoàn thành");
         }
-        updateAssetHeroSummary();
         applyFilteredLists();
-    }
-
-    private void updateAssetHeroSummary() {
-        if (binding == null || !isAdded()) {
-            return;
-        }
-        long walletTotal = 0L;
-        for (Wallet wallet : cachedWallets) {
-            walletTotal += wallet.balance;
-        }
-        long savingTotal = 0L;
-        for (SavingGoal goal : cachedGoals) {
-            savingTotal += Math.max(0L, goal.currentAmount);
-        }
-        long totalAssets = walletTotal + savingTotal;
-        binding.tvM1TotalBalance.setText(CurrencyUtils.formatVnd(totalAssets));
-        binding.tvM1AssetBreakdown.setText(getString(
-                R.string.m1_asset_breakdown,
-                CurrencyUtils.formatVnd(walletTotal),
-                CurrencyUtils.formatVnd(savingTotal)
-        ));
     }
 
     private void applyFilteredLists() {

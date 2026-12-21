@@ -1,6 +1,7 @@
 package com.ptuddd.cowallet.auth.login;
 
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Toast;
@@ -12,6 +13,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.ptuddd.cowallet.R;
 import com.ptuddd.cowallet.auth.AuthErrorParser;
 import com.ptuddd.cowallet.auth.AuthValidator;
+import com.ptuddd.cowallet.auth.GoogleOAuthHelper;
 import com.ptuddd.cowallet.auth.forgot_password.ForgotPasswordActivity;
 import com.ptuddd.cowallet.auth.register.RegisterActivity;
 import com.ptuddd.cowallet.auth.verify_otp.VerifyOtpActivity;
@@ -40,6 +42,7 @@ public class LoginActivity extends AppCompatActivity {
         verifyOtpRepository = new VerifyOtpRepository(this);
         setupListeners();
         applyPrefillEmail(getIntent());
+        handleOAuthIntent(getIntent());
     }
 
     @Override
@@ -47,6 +50,7 @@ public class LoginActivity extends AppCompatActivity {
         super.onNewIntent(intent);
         setIntent(intent);
         applyPrefillEmail(intent);
+        handleOAuthIntent(intent);
     }
 
     private void applyPrefillEmail(Intent intent) {
@@ -63,6 +67,7 @@ public class LoginActivity extends AppCompatActivity {
 
     private void setupListeners() {
         binding.btnM1Login.setOnClickListener(v -> handleLogin());
+        binding.btnM1GoogleLogin.setOnClickListener(v -> handleGoogleLogin());
         binding.tvM1ForgotPassword.setOnClickListener(v ->
                 startActivity(new Intent(this, ForgotPasswordActivity.class))
         );
@@ -97,18 +102,12 @@ public class LoginActivity extends AppCompatActivity {
         repository.signIn(email, password, new ResultCallback<AuthResponse>() {
             @Override
             public void onSuccess(AuthResponse data) {
-                if (isFinishing() || isDestroyed()) {
-                    return;
-                }
                 setLoading(false);
                 navigateToMain();
             }
 
             @Override
             public void onError(String message) {
-                if (isFinishing() || isDestroyed()) {
-                    return;
-                }
                 setLoading(false);
                 if (AuthErrorParser.isEmailNotConfirmed(message)) {
                     showUnconfirmedEmailDialog(email);
@@ -117,6 +116,53 @@ public class LoginActivity extends AppCompatActivity {
                 }
             }
         });
+    }
+
+    private void handleGoogleLogin() {
+        if (!SupabaseConfig.isConfigured()) {
+            Toast.makeText(this, R.string.m1_error_supabase_config, Toast.LENGTH_LONG).show();
+            return;
+        }
+        GoogleOAuthHelper.launchGoogleSignIn(this);
+    }
+
+    private void handleOAuthIntent(Intent intent) {
+        if (intent == null) {
+            return;
+        }
+        Uri data = intent.getData();
+        GoogleOAuthHelper.OAuthCallbackResult result = GoogleOAuthHelper.parseCallbackUri(data);
+        if (result == null) {
+            return;
+        }
+        intent.setData(null);
+
+        if (result.errorMessage != null) {
+            Toast.makeText(this, result.errorMessage, Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        setLoading(true);
+        ResultCallback<AuthResponse> callback = new ResultCallback<AuthResponse>() {
+            @Override
+            public void onSuccess(AuthResponse auth) {
+                setLoading(false);
+                navigateToMain();
+            }
+
+            @Override
+            public void onError(String message) {
+                setLoading(false);
+                Toast.makeText(LoginActivity.this, message, Toast.LENGTH_LONG).show();
+            }
+        };
+
+        if (result.authCode != null) {
+            String verifier = GoogleOAuthHelper.consumeCodeVerifier(this);
+            repository.completeGooglePkceLogin(result.authCode, verifier, callback);
+        } else if (result.accessToken != null) {
+            repository.completeGoogleImplicitLogin(result.accessToken, result.refreshToken, callback);
+        }
     }
 
     private void showUnconfirmedEmailDialog(String email) {
@@ -129,9 +175,6 @@ public class LoginActivity extends AppCompatActivity {
                     verifyOtpRepository.resendSignupOtp(email, new ResultCallback<Void>() {
                         @Override
                         public void onSuccess(Void unused) {
-                            if (isFinishing() || isDestroyed()) {
-                                return;
-                            }
                             setLoading(false);
                             Intent otpIntent = new Intent(LoginActivity.this, VerifyOtpActivity.class);
                             otpIntent.putExtra(VerifyOtpActivity.EXTRA_EMAIL, email);
@@ -140,9 +183,6 @@ public class LoginActivity extends AppCompatActivity {
 
                         @Override
                         public void onError(String message) {
-                            if (isFinishing() || isDestroyed()) {
-                                return;
-                            }
                             setLoading(false);
                             Toast.makeText(LoginActivity.this, message, Toast.LENGTH_LONG).show();
                         }
@@ -160,6 +200,7 @@ public class LoginActivity extends AppCompatActivity {
 
     private void setLoading(boolean loading) {
         binding.btnM1Login.setEnabled(!loading);
+        binding.btnM1GoogleLogin.setEnabled(!loading);
         binding.progressM1Login.setVisibility(loading ? View.VISIBLE : View.GONE);
     }
 }

@@ -52,11 +52,11 @@ public class RegisterRepository {
         body.put("password", password);
         body.put("data", metadata);
 
-        authApi.signUp(body).enqueue(new Callback<SignUpResponse>() {
+        authApi.signUp(body).enqueue(new Callback<AuthResponse>() {
             @Override
-            public void onResponse(@NonNull Call<SignUpResponse> call, @NonNull Response<SignUpResponse> response) {
+            public void onResponse(@NonNull Call<AuthResponse> call, @NonNull Response<AuthResponse> response) {
                 if (response.isSuccessful() && response.body() != null) {
-                    SignUpResponse auth = response.body();
+                    AuthResponse auth = response.body();
                     boolean hasToken = auth.accessToken != null && !auth.accessToken.isEmpty() && auth.user != null;
                     if (hasToken) {
                         sessionManager.saveSession(
@@ -67,7 +67,7 @@ public class RegisterRepository {
                                 fullName
                         );
                         upsertProfile(auth, fullName, callback);
-                    } else if (auth.isDuplicateUnconfirmedSignup()) {
+                    } else if (auth.user != null && auth.user.isDuplicateUnconfirmedSignup()) {
                         callback.onError("Gmail này đã được đăng ký. Vui lòng đăng nhập hoặc chọn Quên mật khẩu.");
                     } else {
                         callback.onSuccess(new RegisterResult(false, auth));
@@ -78,7 +78,7 @@ public class RegisterRepository {
             }
 
             @Override
-            public void onFailure(@NonNull Call<SignUpResponse> call, @NonNull Throwable t) {
+            public void onFailure(@NonNull Call<AuthResponse> call, @NonNull Throwable t) {
                 callback.onError(t.getMessage() != null ? t.getMessage() : "Lỗi kết nối mạng");
             }
         });

@@ -2,5 +2,5 @@
 <resources>
     <!-- Chuỗi riêng của Module 4 (TV4: Ngân sách tháng, Báo cáo Thống kê & Tiện ích) -->
     <string name="m4_title_analytics">Báo cáo &amp; Ngân sách</string>
-    <string name="m4_subtitle_analytics" formatted="false">TV4 triển khai: Ngân sách cảnh báo 80%/100%, Biểu đồ tròn/cột (MPAndroidChart), Nhắc nhở WorkManager &amp; Xuất CSV/PDF</string>
+    <string name="m4_subtitle_analytics">TV4 triển khai: Ngân sách cảnh báo 80%/100%, Biểu đồ tròn/cột (MPAndroidChart), Nhắc nhở WorkManager &amp; Xuất CSV/PDF</string>
 </resources>
