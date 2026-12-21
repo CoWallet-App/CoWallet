@@ -13,16 +13,24 @@ public final class SupabaseConfig {
 
     /**
      * Kiểm tra cấu hình Supabase đã được khai báo.
+     * Hỗ trợ cả Publishable Key mới (sb_publishable_...) và Legacy JWT anon key (eyJ...).
      */
     public static boolean isConfigured() {
         String url = BuildConfig.SUPABASE_URL;
         String key = BuildConfig.SUPABASE_ANON_KEY;
 
-        return url != null
-                && !url.trim().isEmpty()
-                && url.contains(".supabase.co")
-                && key != null
-                && key.startsWith("sb_publishable_");
+        String cleanUrl = url != null ? url.trim() : "";
+        String cleanKey = key != null ? key.trim() : "";
+
+        boolean validUrl = !cleanUrl.isEmpty()
+                && !cleanUrl.contains("YOUR_")
+                && cleanUrl.contains(".supabase.co");
+
+        boolean validKey = !cleanKey.isEmpty()
+                && !cleanKey.contains("YOUR_")
+                && (cleanKey.startsWith("sb_publishable_") || cleanKey.startsWith("eyJ"));
+
+        return validUrl && validKey;
     }
 
     /**
