@@ -31,4 +31,11 @@
     <string name="m3_save_expense">LƯU KHOẢN CHI CHUNG</string>
     <string name="m3_settle_up_title">Thanh toán &amp; Tối giản nợ</string>
     <string name="m3_settle_up_btn">GẠCH NỢ (SETTLE UP)</string>
+    <string name="m3_create_group_dialog_title">Tạo nhóm quỹ mới</string>
+    <string name="m3_create_group_dialog_subtitle">Quản lý chi tiêu chung và chia tiền minh bạch</string>
+    <string name="m3_create_group_name_label">Tên nhóm</string>
+    <string name="m3_create_group_name_hint">Ví dụ: Ở trọ 2026, Du lịch Đà Nẵng</string>
+    <string name="m3_create_group_desc_label">Mô tả (tùy chọn)</string>
+    <string name="m3_create_group_desc_hint">Ghi chú thêm về quỹ nhóm</string>
+    <string name="m3_create_group_submit">TẠO NHÓM</string>
 </resources>
