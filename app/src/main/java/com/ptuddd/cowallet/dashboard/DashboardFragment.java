@@ -72,6 +72,7 @@ public class DashboardFragment extends Fragment {
         binding.rvRecentTransactions.setAdapter(recentAdapter);
 
         binding.btnRefresh.setOnClickListener(v -> loadDashboard());
+        binding.btnSearchQuick.setOnClickListener(v -> startActivity(new Intent(requireContext(), TransactionListActivity.class)));
         binding.fabAdd.setOnClickListener(v -> startActivity(new Intent(requireContext(), TransactionFormActivity.class)));
         binding.btnQuickList.setOnClickListener(v -> startActivity(new Intent(requireContext(), TransactionListActivity.class)));
         binding.btnQuickCategory.setOnClickListener(v -> startActivity(new Intent(requireContext(), CategoryActivity.class)));

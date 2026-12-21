@@ -3,12 +3,16 @@ package com.ptuddd.cowallet.transaction.form;
 import android.app.AlertDialog;
 import android.app.DatePickerDialog;
 import android.app.TimePickerDialog;
+import android.graphics.Typeface;
 import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.View;
 import android.widget.ArrayAdapter;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 
 import com.ptuddd.cowallet.R;
 import com.ptuddd.cowallet.core.utils.NavConstants;
@@ -19,6 +23,7 @@ import com.ptuddd.cowallet.transaction.data.M2Transaction;
 import com.ptuddd.cowallet.transaction.data.M2Wallet;
 import com.ptuddd.cowallet.transaction.data.TransactionRepository;
 
+import java.text.DecimalFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
@@ -41,6 +46,7 @@ public class TransactionFormActivity extends AppCompatActivity {
     private final List<M2Category> filteredCategories = new ArrayList<>();
 
     private boolean isBindingExisting = false;
+    private boolean isFormattingAmount = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -56,27 +62,48 @@ public class TransactionFormActivity extends AppCompatActivity {
             selectedCalendar.setTime(M2FormatUtils.parseIso(defaultIso));
         }
 
-        binding.toolbar.setNavigationOnClickListener(v -> finish());
+        binding.btnClose.setOnClickListener(v -> finish());
         if (editingId != null && !editingId.isEmpty()) {
-            binding.toolbar.setTitle(R.string.m2_transaction_form_edit);
+            binding.tvToolbarTitle.setText(R.string.m2_transaction_form_edit);
+            binding.btnSave.setText("CẬP NHẬT GIAO DỊCH");
             binding.btnDelete.setVisibility(View.VISIBLE);
         }
 
-        updateDateTimeFields();
+        updateDateTimeField();
+        updateTypeUi();
         setupListeners();
         loadInitialData();
     }
 
     private void setupListeners() {
-        binding.toggleType.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
-            if (!isChecked) {
-                return;
+        binding.tabTypeExpense.setOnClickListener(v -> switchType("EXPENSE"));
+        binding.tabTypeIncome.setOnClickListener(v -> switchType("INCOME"));
+
+        binding.etAmount.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
             }
-            currentType = (checkedId == R.id.btnTypeIncome) ? "INCOME" : "EXPENSE";
-            if (!isBindingExisting) {
-                selectedCategoryId = null;
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
             }
-            bindCategoryDropdown();
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                if (isFormattingAmount) return;
+                binding.tvAmountError.setVisibility(View.GONE);
+                String digits = s.toString().replaceAll("[^0-9]", "");
+                if (digits.isEmpty()) return;
+                isFormattingAmount = true;
+                try {
+                    long val = Long.parseLong(digits);
+                    String formatted = new DecimalFormat("#,###").format(val).replace(",", ".");
+                    binding.etAmount.setText(formatted);
+                    binding.etAmount.setSelection(formatted.length());
+                } catch (NumberFormatException ignored) {
+                }
+                isFormattingAmount = false;
+            }
         });
 
         binding.actCategory.setOnItemClickListener((parent, view, position, id) -> {
@@ -91,38 +118,70 @@ public class TransactionFormActivity extends AppCompatActivity {
             }
         });
 
-        binding.etDate.setOnClickListener(v -> new DatePickerDialog(
+        binding.etDateTime.setOnClickListener(v -> openDateTimePicker());
+        binding.btnTopSave.setOnClickListener(v -> submitForm());
+        binding.btnSave.setOnClickListener(v -> submitForm());
+        binding.btnDelete.setOnClickListener(v -> confirmDelete());
+    }
+
+    private void switchType(String newType) {
+        if (currentType.equals(newType)) return;
+        currentType = newType;
+        if (!isBindingExisting) {
+            selectedCategoryId = null;
+        }
+        updateTypeUi();
+        bindCategoryDropdown();
+    }
+
+    private void updateTypeUi() {
+        boolean isExpense = "EXPENSE".equals(currentType);
+        int activeText = ContextCompat.getColor(this, R.color.cw_on_primary);
+        int inactiveText = ContextCompat.getColor(this, R.color.cw_text_secondary);
+        int amountColor = ContextCompat.getColor(this, isExpense ? R.color.cw_primary : R.color.cw_income);
+
+        binding.tabTypeExpense.setBackgroundResource(isExpense ? R.drawable.bg_analytics_tab_selected : 0);
+        binding.tabTypeExpense.setTextColor(isExpense ? activeText : inactiveText);
+        binding.tabTypeExpense.setTypeface(null, isExpense ? Typeface.BOLD : Typeface.NORMAL);
+
+        binding.tabTypeIncome.setBackgroundResource(!isExpense ? R.drawable.bg_analytics_tab_selected : 0);
+        binding.tabTypeIncome.setTextColor(!isExpense ? activeText : inactiveText);
+        binding.tabTypeIncome.setTypeface(null, !isExpense ? Typeface.BOLD : Typeface.NORMAL);
+
+        binding.etAmount.setTextColor(amountColor);
+        binding.tvCurrencyUnit.setTextColor(amountColor);
+    }
+
+    private void openDateTimePicker() {
+        new DatePickerDialog(
                 this,
                 (view, year, month, dayOfMonth) -> {
                     selectedCalendar.set(Calendar.YEAR, year);
                     selectedCalendar.set(Calendar.MONTH, month);
                     selectedCalendar.set(Calendar.DAY_OF_MONTH, dayOfMonth);
-                    updateDateTimeFields();
+                    updateDateTimeField();
+                    new TimePickerDialog(
+                            this,
+                            (tView, hourOfDay, minute) -> {
+                                selectedCalendar.set(Calendar.HOUR_OF_DAY, hourOfDay);
+                                selectedCalendar.set(Calendar.MINUTE, minute);
+                                updateDateTimeField();
+                            },
+                            selectedCalendar.get(Calendar.HOUR_OF_DAY),
+                            selectedCalendar.get(Calendar.MINUTE),
+                            true
+                    ).show();
                 },
                 selectedCalendar.get(Calendar.YEAR),
                 selectedCalendar.get(Calendar.MONTH),
                 selectedCalendar.get(Calendar.DAY_OF_MONTH)
-        ).show());
-
-        binding.etTime.setOnClickListener(v -> new TimePickerDialog(
-                this,
-                (view, hourOfDay, minute) -> {
-                    selectedCalendar.set(Calendar.HOUR_OF_DAY, hourOfDay);
-                    selectedCalendar.set(Calendar.MINUTE, minute);
-                    updateDateTimeFields();
-                },
-                selectedCalendar.get(Calendar.HOUR_OF_DAY),
-                selectedCalendar.get(Calendar.MINUTE),
-                true
-        ).show());
-
-        binding.btnSave.setOnClickListener(v -> submitForm());
-        binding.btnDelete.setOnClickListener(v -> confirmDelete());
+        ).show();
     }
 
-    private void updateDateTimeFields() {
-        binding.etDate.setText(M2FormatUtils.formatDisplayDate(selectedCalendar.getTime()));
-        binding.etTime.setText(M2FormatUtils.formatDisplayTime(selectedCalendar.getTime()));
+    private void updateDateTimeField() {
+        String text = M2FormatUtils.formatDisplayDate(selectedCalendar.getTime())
+                + " — " + M2FormatUtils.formatDisplayTime(selectedCalendar.getTime());
+        binding.etDateTime.setText(text);
     }
 
     private void loadInitialData() {
@@ -130,9 +189,7 @@ public class TransactionFormActivity extends AppCompatActivity {
         repository.getWallets(new TransactionRepository.DataCallback<List<M2Wallet>>() {
             @Override
             public void onSuccess(List<M2Wallet> data) {
-                if (isFinishing() || isDestroyed()) {
-                    return;
-                }
+                if (isFinishing() || isDestroyed()) return;
                 wallets.clear();
                 wallets.addAll(data);
                 bindWalletDropdown();
@@ -140,9 +197,7 @@ public class TransactionFormActivity extends AppCompatActivity {
                 repository.getCategories(null, new TransactionRepository.DataCallback<List<M2Category>>() {
                     @Override
                     public void onSuccess(List<M2Category> catData) {
-                        if (isFinishing() || isDestroyed()) {
-                            return;
-                        }
+                        if (isFinishing() || isDestroyed()) return;
                         allCategories.clear();
                         allCategories.addAll(catData);
                         bindCategoryDropdown();
@@ -156,9 +211,7 @@ public class TransactionFormActivity extends AppCompatActivity {
 
                     @Override
                     public void onError(String message) {
-                        if (isFinishing() || isDestroyed()) {
-                            return;
-                        }
+                        if (isFinishing() || isDestroyed()) return;
                         binding.progressBar.setVisibility(View.GONE);
                         Toast.makeText(TransactionFormActivity.this, message, Toast.LENGTH_SHORT).show();
                     }
@@ -167,9 +220,7 @@ public class TransactionFormActivity extends AppCompatActivity {
 
             @Override
             public void onError(String message) {
-                if (isFinishing() || isDestroyed()) {
-                    return;
-                }
+                if (isFinishing() || isDestroyed()) return;
                 binding.progressBar.setVisibility(View.GONE);
                 Toast.makeText(TransactionFormActivity.this, message, Toast.LENGTH_SHORT).show();
             }
@@ -180,9 +231,7 @@ public class TransactionFormActivity extends AppCompatActivity {
         repository.getTransactionById(editingId, new TransactionRepository.DataCallback<M2Transaction>() {
             @Override
             public void onSuccess(M2Transaction tx) {
-                if (isFinishing() || isDestroyed()) {
-                    return;
-                }
+                if (isFinishing() || isDestroyed()) return;
                 binding.progressBar.setVisibility(View.GONE);
                 isBindingExisting = true;
                 currentType = "INCOME".equals(tx.type) ? "INCOME" : "EXPENSE";
@@ -192,11 +241,12 @@ public class TransactionFormActivity extends AppCompatActivity {
                 selectedCategoryId = tx.categoryId;
                 selectedWalletId = tx.walletId;
 
-                binding.toggleType.check("INCOME".equals(currentType) ? R.id.btnTypeIncome : R.id.btnTypeExpense);
-                binding.etAmount.setText(String.valueOf(tx.amount == Math.floor(tx.amount) ? (long) tx.amount : tx.amount));
+                updateTypeUi();
+                long rounded = Math.round(tx.amount);
+                binding.etAmount.setText(String.valueOf(rounded));
                 binding.etNote.setText(tx.note != null ? tx.note : "");
                 selectedCalendar.setTime(M2FormatUtils.parseIso(tx.transactionDate));
-                updateDateTimeFields();
+                updateDateTimeField();
 
                 bindWalletDropdown();
                 bindCategoryDropdown();
@@ -205,9 +255,7 @@ public class TransactionFormActivity extends AppCompatActivity {
 
             @Override
             public void onError(String message) {
-                if (isFinishing() || isDestroyed()) {
-                    return;
-                }
+                if (isFinishing() || isDestroyed()) return;
                 binding.progressBar.setVisibility(View.GONE);
                 Toast.makeText(TransactionFormActivity.this, message, Toast.LENGTH_SHORT).show();
                 finish();
@@ -275,21 +323,23 @@ public class TransactionFormActivity extends AppCompatActivity {
             return;
         }
 
-        String rawAmount = binding.etAmount.getText() != null
-                ? binding.etAmount.getText().toString().trim().replace(",", "").replace(" ", "")
+        String digits = binding.etAmount.getText() != null
+                ? binding.etAmount.getText().toString().replaceAll("[^0-9]", "")
                 : "";
-        double amount;
+        long amount;
         try {
-            amount = Double.parseDouble(rawAmount);
+            amount = Long.parseLong(digits);
         } catch (NumberFormatException e) {
-            binding.tilAmount.setError("Số tiền không hợp lệ");
+            binding.tvAmountError.setText("Vui lòng nhập số tiền hợp lệ");
+            binding.tvAmountError.setVisibility(View.VISIBLE);
             return;
         }
         if (amount <= 0) {
-            binding.tilAmount.setError("Số tiền phải lớn hơn 0");
+            binding.tvAmountError.setText("Số tiền phải lớn hơn 0");
+            binding.tvAmountError.setVisibility(View.VISIBLE);
             return;
         }
-        binding.tilAmount.setError(null);
+        binding.tvAmountError.setVisibility(View.GONE);
 
         String note = binding.etNote.getText() != null ? binding.etNote.getText().toString() : "";
 
@@ -325,6 +375,7 @@ public class TransactionFormActivity extends AppCompatActivity {
 
     private void performSave(double amount, String note) {
         binding.btnSave.setEnabled(false);
+        binding.btnTopSave.setEnabled(false);
         binding.progressBar.setVisibility(View.VISIBLE);
 
         repository.upsertTransaction(
@@ -338,19 +389,16 @@ public class TransactionFormActivity extends AppCompatActivity {
                 new TransactionRepository.DataCallback<Void>() {
                     @Override
                     public void onSuccess(Void data) {
-                        if (isFinishing() || isDestroyed()) {
-                            return;
-                        }
+                        if (isFinishing() || isDestroyed()) return;
                         Toast.makeText(TransactionFormActivity.this, "Đã lưu giao dịch", Toast.LENGTH_SHORT).show();
                         finish();
                     }
 
                     @Override
                     public void onError(String message) {
-                        if (isFinishing() || isDestroyed()) {
-                            return;
-                        }
+                        if (isFinishing() || isDestroyed()) return;
                         binding.btnSave.setEnabled(true);
+                        binding.btnTopSave.setEnabled(true);
                         binding.progressBar.setVisibility(View.GONE);
                         Toast.makeText(TransactionFormActivity.this, message, Toast.LENGTH_SHORT).show();
                     }
@@ -373,18 +421,14 @@ public class TransactionFormActivity extends AppCompatActivity {
         repository.deleteTransaction(editingId, new TransactionRepository.DataCallback<Void>() {
             @Override
             public void onSuccess(Void data) {
-                if (isFinishing() || isDestroyed()) {
-                    return;
-                }
+                if (isFinishing() || isDestroyed()) return;
                 Toast.makeText(TransactionFormActivity.this, "Đã xóa giao dịch", Toast.LENGTH_SHORT).show();
                 finish();
             }
 
             @Override
             public void onError(String message) {
-                if (isFinishing() || isDestroyed()) {
-                    return;
-                }
+                if (isFinishing() || isDestroyed()) return;
                 binding.btnDelete.setEnabled(true);
                 binding.progressBar.setVisibility(View.GONE);
                 Toast.makeText(TransactionFormActivity.this, message, Toast.LENGTH_SHORT).show();

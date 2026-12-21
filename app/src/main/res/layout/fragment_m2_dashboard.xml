@@ -19,7 +19,7 @@
             android:paddingTop="14dp"
             android:paddingBottom="96dp">
 
-            <!-- Header -->
+            <!-- Header: cowallet + Search + Refresh -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -32,33 +32,62 @@
                     android:layout_weight="1"
                     android:orientation="vertical">
 
-                    <TextView
+                    <LinearLayout
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="@string/m2_dashboard_title"
-                        android:textColor="@color/cw_text_primary"
-                        android:textSize="22sp"
-                        android:textStyle="bold" />
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="co"
+                            android:textColor="@color/cw_primary"
+                            android:textSize="24sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="wallet"
+                            android:textColor="@color/cw_text_primary"
+                            android:textSize="24sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
 
                     <TextView
                         android:id="@+id/tvMonthLabel"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:textColor="@color/cw_text_secondary"
-                        android:textSize="12.5sp" />
+                        android:textSize="12sp" />
                 </LinearLayout>
 
                 <ImageButton
+                    android:id="@+id/btnSearchQuick"
+                    android:layout_width="38dp"
+                    android:layout_height="38dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Tìm kiếm giao dịch"
+                    android:padding="7dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_m1_search"
+                    app:tint="@color/cw_text_primary" />
+
+                <ImageButton
                     android:id="@+id/btnRefresh"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
+                    android:layout_width="38dp"
+                    android:layout_height="38dp"
+                    android:layout_marginStart="2dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="Làm mới"
+                    android:padding="7dp"
+                    android:scaleType="fitCenter"
                     android:src="@drawable/ic_m2_refresh"
                     app:tint="@color/cw_text_primary" />
             </LinearLayout>
 
-            <!-- Hero Card Hồng Rose + Mascot Heo Đất -->
+            <!-- Hero Card Hồng Rose + Mascot Heo Đất ôm xu chữ C -->
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -72,16 +101,18 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:background="@drawable/bg_m2_hero_gradient"
-                    android:gravity="center_vertical"
+                    android:gravity="bottom"
                     android:orientation="horizontal"
-                    android:paddingHorizontal="18dp"
-                    android:paddingVertical="16dp">
+                    android:paddingStart="18dp"
+                    android:paddingEnd="10dp"
+                    android:paddingTop="16dp">
 
                     <LinearLayout
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:orientation="vertical">
+                        android:orientation="vertical"
+                        android:paddingBottom="16dp">
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -95,7 +126,7 @@
                             android:id="@+id/tvTotalBalance"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
+                            android:layout_marginTop="3dp"
                             android:text="0 đ"
                             android:textColor="@color/cw_on_primary"
                             android:textSize="27sp"
@@ -147,12 +178,13 @@
                     </LinearLayout>
 
                     <ImageView
-                        android:layout_width="76dp"
-                        android:layout_height="76dp"
-                        android:layout_marginStart="8dp"
+                        android:layout_width="86dp"
+                        android:layout_height="86dp"
+                        android:layout_gravity="bottom"
+                        android:layout_marginStart="4dp"
                         android:contentDescription="@string/app_name"
                         android:scaleType="fitCenter"
-                        android:src="@drawable/img_mascot_login" />
+                        android:src="@drawable/img_mascot_m3_group" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
