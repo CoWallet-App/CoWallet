@@ -114,6 +114,9 @@ public class RegisterActivity extends AppCompatActivity {
         repository.signUp(fullName, email, password, new ResultCallback<RegisterRepository.RegisterResult>() {
             @Override
             public void onSuccess(RegisterRepository.RegisterResult data) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
                 setLoading(false);
                 if (data.sessionActive) {
                     Intent intent = new Intent(RegisterActivity.this, MainActivity.class);
@@ -131,6 +134,9 @@ public class RegisterActivity extends AppCompatActivity {
 
             @Override
             public void onError(String message) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
                 setLoading(false);
                 Toast.makeText(RegisterActivity.this, message, Toast.LENGTH_LONG).show();
             }

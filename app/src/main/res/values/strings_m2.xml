@@ -1,7 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Chuỗi riêng của Module 2 (TV2: Dashboard, Thu–Chi Cá nhân & Lịch dòng tiền) -->
-    <string name="m2_title_dashboard">Tổng quan tài chính</string>
-    <string name="m2_label_total_balance">Tổng số dư các ví</string>
-    <string name="m2_subtitle_dashboard">TV2 triển khai: Thu–Chi tháng, Tóm tắt nợ nhóm, Lịch dòng tiền &amp; 5 giao dịch gần nhất</string>
+    <string name="m2_dashboard_title">Tổng quan</string>
+    <string name="m2_total_balance">Tổng số dư các ví</string>
+    <string name="m2_month_income">Thu tháng này</string>
+    <string name="m2_month_expense">Chi tháng này</string>
+    <string name="m2_group_debt_title">Tóm tắt công nợ nhóm</string>
+    <string name="m2_group_i_owe">Bạn cần trả</string>
+    <string name="m2_group_owed_to_me">Bạn được nhận</string>
+    <string name="m2_recent_transactions">5 giao dịch gần nhất</string>
+    <string name="m2_see_all">Xem tất cả</string>
+    <string name="m2_action_add">Thêm GD</string>
+    <string name="m2_action_list">Sổ thu–chi</string>
+    <string name="m2_action_category">Danh mục</string>
+    <string name="m2_action_calendar">Lịch tiền</string>
+    <string name="m2_transaction_list_title">Sổ thu – chi</string>
+    <string name="m2_transaction_form_add">Thêm giao dịch</string>
+    <string name="m2_transaction_form_edit">Sửa giao dịch</string>
+    <string name="m2_category_title">Quản lý danh mục</string>
+    <string name="m2_calendar_title">Lịch dòng tiền</string>
+    <string name="m2_expense">Chi tiêu</string>
+    <string name="m2_income">Thu nhập</string>
+    <string name="m2_all">Tất cả</string>
+    <string name="m2_today">Hôm nay</string>
+    <string name="m2_this_week">Tuần</string>
+    <string name="m2_this_month">Tháng</string>
+    <string name="m2_custom_range">Tùy chọn</string>
+    <string name="m2_search_hint">Tìm theo ghi chú…</string>
+    <string name="m2_save">Lưu giao dịch</string>
+    <string name="m2_delete">Xóa giao dịch</string>
+    <string name="m2_empty_transactions">Chưa có giao dịch nào</string>
+    <string name="m2_empty_categories">Chưa có danh mục nào</string>
+    <string name="m2_default_badge">Mặc định</string>
 </resources>

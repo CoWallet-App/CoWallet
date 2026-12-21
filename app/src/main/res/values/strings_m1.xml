@@ -20,8 +20,6 @@
     <string name="m1_placeholder_password_min8">Tối thiểu 8 ký tự</string>
     <string name="m1_placeholder_confirm_password">Nhập lại mật khẩu</string>
     <string name="m1_btn_login">ĐĂNG NHẬP</string>
-    <string name="m1_or_quick_login">Hoặc đăng nhập nhanh bằng</string>
-    <string name="m1_btn_google_login">Tiếp tục với Google</string>
     <string name="m1_forgot_password_link">Quên mật khẩu?</string>
     <string name="m1_no_account_prompt">Chưa có tài khoản?</string>
     <string name="m1_register_now">Đăng ký ngay</string>
@@ -32,7 +30,7 @@
     <string name="m1_terms_highlight">Điều khoản &amp; Chính sách bảo mật</string>
     <string name="m1_terms_error">Vui lòng đồng ý với Điều khoản &amp; Chính sách bảo mật</string>
     <string name="m1_terms_dialog_title">Điều khoản &amp; Chính sách bảo mật</string>
-    <string name="m1_terms_dialog_message">CoWallet chỉ sử dụng Gmail/Google để xác thực tài khoản và đồng bộ dữ liệu ví cá nhân, mục tiêu tiết kiệm và quỹ nhóm của bạn an toàn trên Supabase. Chúng tôi không chia sẻ dữ liệu cá nhân của bạn cho bên thứ ba.</string>
+    <string name="m1_terms_dialog_message">CoWallet chỉ sử dụng Gmail để xác thực tài khoản và đồng bộ dữ liệu ví cá nhân, mục tiêu tiết kiệm và quỹ nhóm của bạn an toàn trên Supabase. Chúng tôi không chia sẻ dữ liệu cá nhân của bạn cho bên thứ ba.</string>
     <string name="m1_btn_register">ĐĂNG KÝ NGAY</string>
     <string name="m1_has_account_prompt">Đã có tài khoản?</string>
     <string name="m1_login_now">Đăng nhập ngay</string>
@@ -161,7 +159,7 @@
     <string name="m1_btn_save_wallet">LƯU THÔNG TIN VÍ</string>
     <string name="m1_btn_delete_wallet">Xóa ví này</string>
     <string name="m1_delete_wallet_title">Xóa ví</string>
-    <string name="m1_delete_wallet_message">Bạn có chắc muốn xóa ví này? Hành động không thể hoàn tác.</string>
+    <string name="m1_delete_wallet_message">Xóa ví này sẽ xóa vĩnh viễn ví cùng toàn bộ giao dịch thu–chi thuộc ví. Hành động không thể hoàn tác.</string>
     <string name="m1_wallet_saved">Lưu ví thành công</string>
     <string name="m1_wallet_deleted">Đã xóa ví</string>
     <string name="m1_search_wallet_hint">Tìm theo tên ví hoặc mục tiêu...</string>
@@ -169,6 +167,7 @@
     <string name="m1_notification_title">Nhắc nhở tiết kiệm</string>
     <string name="m1_notification_empty">Chưa có mục tiêu tiết kiệm nào. Hãy tạo mục tiêu để theo dõi tiến độ!</string>
     <string name="m1_gold_badge_label">Heo đất vàng</string>
+    <string name="m1_asset_breakdown">Ví khả dụng: %1$s • Tiết kiệm: %2$s</string>
     <string name="m1_hero_transfer_link">Chuyển tiền giữa các ví</string>
 
     <string name="m1_transfer_title">Chuyển tiền giữa các ví</string>

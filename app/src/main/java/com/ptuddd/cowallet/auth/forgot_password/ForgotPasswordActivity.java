@@ -50,6 +50,9 @@ public class ForgotPasswordActivity extends AppCompatActivity {
         repository.sendResetEmail(email, new ResultCallback<Void>() {
             @Override
             public void onSuccess(Void data) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
                 setLoading(false);
                 Toast.makeText(ForgotPasswordActivity.this, R.string.m1_reset_email_sent, Toast.LENGTH_SHORT).show();
                 Intent otpIntent = new Intent(ForgotPasswordActivity.this, VerifyOtpActivity.class);
@@ -60,6 +63,9 @@ public class ForgotPasswordActivity extends AppCompatActivity {
 
             @Override
             public void onError(String message) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
                 setLoading(false);
                 Toast.makeText(ForgotPasswordActivity.this, message, Toast.LENGTH_LONG).show();
             }
