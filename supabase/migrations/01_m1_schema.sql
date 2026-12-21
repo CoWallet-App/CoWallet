@@ -80,6 +80,11 @@ begin
         full_name = coalesce(nullif(public.profiles.full_name, ''), excluded.full_name),
         avatar_url = coalesce(public.profiles.avatar_url, excluded.avatar_url);
 
+    if not exists (select 1 from public.wallets where user_id = new.id) then
+        insert into public.wallets (user_id, name, type, balance, icon, color_hex)
+        values (new.id, 'Ví Tiền mặt', 'CASH', 0, 'cash', '#FF628B');
+    end if;
+
     return new;
 end;
 $$;
