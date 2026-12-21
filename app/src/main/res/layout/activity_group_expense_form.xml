@@ -164,6 +164,15 @@
             android:text="@string/m3_sync_to_personal"
             android:textColor="@color/cw_text_primary" />
 
+        <Spinner
+            android:id="@+id/spinnerSyncWallet"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="4dp"
+            android:background="@drawable/bg_m3_spinner_outline"
+            android:paddingHorizontal="8dp"
+            android:visibility="gone" />
+
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnSaveExpense"
             android:layout_width="match_parent"

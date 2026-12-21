@@ -89,7 +89,10 @@ public class SplitMemberAdapter extends RecyclerView.Adapter<SplitMemberAdapter.
             if (holder.watcher != null) {
                 holder.binding.etMemberShare.removeTextChangedListener(holder.watcher);
             }
-            holder.binding.etMemberShare.setText(item.inputValue > 0 ? String.valueOf(item.inputValue) : "");
+            String formatted = item.inputValue > 0
+                    ? (isPercent ? String.valueOf(item.inputValue) : String.valueOf(Math.round(item.inputValue)))
+                    : "";
+            holder.binding.etMemberShare.setText(formatted);
             holder.watcher = new TextWatcher() {
                 @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
                 @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
