@@ -113,6 +113,9 @@ public class WalletTransferActivity extends AppCompatActivity {
         walletRepository.getMyWallets(new ResultCallback<List<Wallet>>() {
             @Override
             public void onSuccess(List<Wallet> data) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
                 setLoading(false);
                 wallets.clear();
                 wallets.addAll(data);
@@ -121,6 +124,9 @@ public class WalletTransferActivity extends AppCompatActivity {
 
             @Override
             public void onError(String message) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
                 setLoading(false);
                 Toast.makeText(WalletTransferActivity.this, message, Toast.LENGTH_LONG).show();
             }
@@ -246,6 +252,9 @@ public class WalletTransferActivity extends AppCompatActivity {
         transferRepository.transfer(fromWallet.id, toWallet.id, amount, note, new ResultCallback<Void>() {
             @Override
             public void onSuccess(Void data) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
                 setLoading(false);
                 Toast.makeText(WalletTransferActivity.this, R.string.m1_transfer_success, Toast.LENGTH_SHORT).show();
                 setResult(RESULT_OK);
@@ -254,6 +263,9 @@ public class WalletTransferActivity extends AppCompatActivity {
 
             @Override
             public void onError(String message) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
                 setLoading(false);
                 Toast.makeText(WalletTransferActivity.this, message, Toast.LENGTH_LONG).show();
             }

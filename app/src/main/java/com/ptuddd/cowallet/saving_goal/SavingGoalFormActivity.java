@@ -15,6 +15,7 @@ import com.ptuddd.cowallet.core.config.SupabaseConfig;
 import com.ptuddd.cowallet.core.model.SavingGoal;
 import com.ptuddd.cowallet.core.network.ResultCallback;
 import com.ptuddd.cowallet.core.utils.CurrencyUtils;
+import com.ptuddd.cowallet.core.utils.NavConstants;
 import com.ptuddd.cowallet.databinding.ActivitySavingGoalFormBinding;
 import com.ptuddd.cowallet.wallet.WalletUiHelper;
 
@@ -22,8 +23,6 @@ import java.util.Calendar;
 import java.util.Locale;
 
 public class SavingGoalFormActivity extends AppCompatActivity {
-
-    public static final String EXTRA_SAVING_GOAL_ID = "extra_saving_goal_id";
 
     private ActivitySavingGoalFormBinding binding;
     private SavingGoalRepository repository;
@@ -38,7 +37,7 @@ public class SavingGoalFormActivity extends AppCompatActivity {
         setContentView(binding.getRoot());
 
         repository = new SavingGoalRepository(this);
-        editingGoalId = getIntent().getStringExtra(EXTRA_SAVING_GOAL_ID);
+        editingGoalId = getIntent().getStringExtra(NavConstants.EXTRA_SAVING_GOAL_ID);
 
         WalletUiHelper.attachThousandFormatter(binding.edtGoalTarget, this::updateProgressPreview);
         WalletUiHelper.attachThousandFormatter(binding.edtGoalCurrent, this::updateProgressPreview);
@@ -146,12 +145,18 @@ public class SavingGoalFormActivity extends AppCompatActivity {
         repository.getSavingGoalById(goalId, new ResultCallback<SavingGoal>() {
             @Override
             public void onSuccess(SavingGoal goal) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
                 setLoading(false);
                 bindGoal(goal);
             }
 
             @Override
             public void onError(String message) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
                 setLoading(false);
                 Toast.makeText(SavingGoalFormActivity.this, message, Toast.LENGTH_LONG).show();
                 finish();
@@ -218,6 +223,9 @@ public class SavingGoalFormActivity extends AppCompatActivity {
         ResultCallback<SavingGoal> callback = new ResultCallback<SavingGoal>() {
             @Override
             public void onSuccess(SavingGoal data) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
                 setLoading(false);
                 if (data != null && data.id != null) {
                     SavingGoalIconStore.saveIcon(SavingGoalFormActivity.this, data.id, selectedIconKey);
@@ -231,6 +239,9 @@ public class SavingGoalFormActivity extends AppCompatActivity {
 
             @Override
             public void onError(String message) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
                 setLoading(false);
                 Toast.makeText(SavingGoalFormActivity.this, message, Toast.LENGTH_LONG).show();
             }
@@ -260,6 +271,9 @@ public class SavingGoalFormActivity extends AppCompatActivity {
         repository.deleteSavingGoal(editingGoalId, new ResultCallback<Void>() {
             @Override
             public void onSuccess(Void data) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
                 setLoading(false);
                 SavingGoalIconStore.removeIcon(SavingGoalFormActivity.this, editingGoalId);
                 Toast.makeText(SavingGoalFormActivity.this, R.string.m1_goal_deleted, Toast.LENGTH_SHORT).show();
@@ -269,6 +283,9 @@ public class SavingGoalFormActivity extends AppCompatActivity {
 
             @Override
             public void onError(String message) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
                 setLoading(false);
                 Toast.makeText(SavingGoalFormActivity.this, message, Toast.LENGTH_LONG).show();
             }

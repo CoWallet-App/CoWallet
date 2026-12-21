@@ -30,10 +30,6 @@ import okhttp3.Response;
 import okhttp3.ResponseBody;
 import okhttp3.Route;
 
-/**
- * Tự động làm mới access_token khi Supabase trả về HTTP 401 (JWT hết hạn sau ~1 giờ).
- * Nếu refresh_token cũng hết hạn hoặc bị thu hồi (400/401/403), xóa phiên và đẩy về LoginActivity.
- */
 public class TokenAuthenticator implements Authenticator {
 
     private static final MediaType JSON_MEDIA_TYPE = MediaType.get("application/json; charset=utf-8");
@@ -79,7 +75,6 @@ public class TokenAuthenticator implements Authenticator {
                 return null;
             }
 
-            // Nếu luồng khác vừa refresh thành công, dùng ngay token mới để gọi lại request
             String currentToken = sessionManager.getAccessToken();
             if (currentToken != null && !currentToken.isEmpty() && !currentToken.equals(failedToken)) {
                 return rebuildRequestWithToken(response.request(), currentToken);
@@ -96,9 +91,18 @@ public class TokenAuthenticator implements Authenticator {
                 return rebuildRequestWithToken(response.request(), outcome.newAccessToken);
             }
             if (outcome.status == RefreshOutcome.Status.EXPIRED) {
+                String latestRefresh = sessionManager.getRefreshToken();
+                String latestAccess = sessionManager.getAccessToken();
+                if (sessionManager.isLoggedIn()
+                        && latestRefresh != null
+                        && !latestRefresh.isEmpty()
+                        && !latestRefresh.equals(refreshToken)
+                        && latestAccess != null
+                        && !latestAccess.isEmpty()) {
+                    return rebuildRequestWithToken(response.request(), latestAccess);
+                }
                 handleSessionExpired();
             }
-            // Trường hợp lỗi mạng / 5xx tạm thời: không xóa session
             return null;
         }
     }
