@@ -73,6 +73,38 @@ create trigger on_group_created
     after insert on public.groups
     for each row execute function public.handle_new_group();
 
+-- Trigger tự động chuyển quyền ADMIN khi ADMIN rời nhóm hoặc xóa nhóm nếu còn 0 người
+create or replace function public.handle_member_left()
+returns trigger
+language plpgsql
+security definer
+as $$
+declare
+    v_next_user_id uuid;
+begin
+    select user_id into v_next_user_id
+    from public.group_members
+    where group_id = old.group_id
+    order by joined_at asc
+    limit 1;
+
+    if v_next_user_id is null then
+        delete from public.groups where id = old.group_id;
+    elsif old.role = 'ADMIN' then
+        update public.group_members
+        set role = 'ADMIN'
+        where group_id = old.group_id and user_id = v_next_user_id;
+    end if;
+
+    return old;
+end;
+$$;
+
+drop trigger if exists on_group_member_deleted on public.group_members;
+create trigger on_group_member_deleted
+    after delete on public.group_members
+    for each row execute function public.handle_member_left();
+
 -- RLS
 alter table public.groups enable row level security;
 alter table public.group_members enable row level security;

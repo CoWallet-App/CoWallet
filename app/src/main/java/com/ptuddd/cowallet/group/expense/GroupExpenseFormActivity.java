@@ -14,6 +14,7 @@ import com.ptuddd.cowallet.R;
 import com.ptuddd.cowallet.core.model.GroupExpense;
 import com.ptuddd.cowallet.core.model.GroupExpenseSplit;
 import com.ptuddd.cowallet.core.model.GroupMember;
+import com.ptuddd.cowallet.core.model.Transaction;
 import com.ptuddd.cowallet.core.model.UserProfile;
 import com.ptuddd.cowallet.core.model.Wallet;
 import com.ptuddd.cowallet.core.session.SessionManager;
@@ -43,6 +44,7 @@ public class GroupExpenseFormActivity extends AppCompatActivity {
     private String splitMode = "EQUAL";
     private boolean isSaving = false;
     private final List<GroupMember> members = new ArrayList<>();
+    private final List<Wallet> userWallets = new ArrayList<>();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -62,6 +64,13 @@ public class GroupExpenseFormActivity extends AppCompatActivity {
         binding.rvSplitMembers.setLayoutManager(new LinearLayoutManager(this));
         binding.rvSplitMembers.setAdapter(adapter);
         binding.btnBack.setOnClickListener(v -> finish());
+
+        binding.cbSyncPersonal.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            binding.spinnerSyncWallet.setVisibility(isChecked ? View.VISIBLE : View.GONE);
+            if (isChecked && userWallets.isEmpty()) {
+                loadUserWallets();
+            }
+        });
 
         binding.toggleSplitMode.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
             if (!isChecked) return;
@@ -100,22 +109,104 @@ public class GroupExpenseFormActivity extends AppCompatActivity {
         loadMembers();
     }
 
+    private void loadUserWallets() {
+        String userId = SessionManager.getInstance(this).getUserId();
+        api.getUserWallets("eq." + userId, "created_at.asc").enqueue(new Callback<List<Wallet>>() {
+            @Override
+            public void onResponse(Call<List<Wallet>> call, Response<List<Wallet>> response) {
+                if (isFinishing() || isDestroyed()) return;
+                if (response.isSuccessful() && response.body() != null) {
+                    userWallets.clear();
+                    userWallets.addAll(response.body());
+                    List<String> walletNames = new ArrayList<>();
+                    for (Wallet w : userWallets) {
+                        walletNames.add(w.name != null ? w.name : "Ví cá nhân");
+                    }
+                    ArrayAdapter<String> walletAdapter = new ArrayAdapter<>(
+                            GroupExpenseFormActivity.this,
+                            android.R.layout.simple_spinner_dropdown_item, walletNames);
+                    binding.spinnerSyncWallet.setAdapter(walletAdapter);
+                } else {
+                    Toast.makeText(GroupExpenseFormActivity.this,
+                            "Không tải được danh sách ví (" + response.code() + ")", Toast.LENGTH_SHORT).show();
+                }
+            }
+
+            @Override
+            public void onFailure(Call<List<Wallet>> call, Throwable t) {
+                if (!isFinishing() && !isDestroyed()) {
+                    Toast.makeText(GroupExpenseFormActivity.this, "Lỗi tải ví: " + t.getMessage(), Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
+    }
+
     private void confirmDeleteExpense() {
         new AlertDialog.Builder(this)
                 .setTitle("Xóa khoản chi")
                 .setMessage("Bạn chắc chắn muốn xóa khoản chi này?")
-                .setPositiveButton("Xóa", (d, w) -> api.deleteGroupExpense("eq." + editingExpenseId).enqueue(new Callback<Void>() {
-                    @Override
-                    public void onResponse(Call<Void> call, Response<Void> response) {
-                        if (isFinishing() || isDestroyed()) return;
-                        Toast.makeText(GroupExpenseFormActivity.this, "Đã xóa khoản chi", Toast.LENGTH_SHORT).show();
-                        finish();
-                    }
-
-                    @Override public void onFailure(Call<Void> call, Throwable t) {}
-                }))
+                .setPositiveButton("Xóa", (d, w) -> deleteExpenseWithSync())
                 .setNegativeButton("Hủy", null)
                 .show();
+    }
+
+    private void deleteExpenseWithSync() {
+        String userId = SessionManager.getInstance(this).getUserId();
+        api.getSyncedTransaction("eq." + userId, "eq." + editingExpenseId).enqueue(new Callback<List<Transaction>>() {
+            @Override
+            public void onResponse(Call<List<Transaction>> call, Response<List<Transaction>> response) {
+                if (response.isSuccessful() && response.body() != null && !response.body().isEmpty()) {
+                    String txId = response.body().get(0).id;
+                    Map<String, Object> params = new HashMap<>();
+                    params.put("p_id", txId);
+                    api.deleteTransactionWithWallet(params).enqueue(new Callback<Void>() {
+                        @Override
+                        public void onResponse(Call<Void> c2, Response<Void> r2) {
+                            if (!r2.isSuccessful()) {
+                                Toast.makeText(GroupExpenseFormActivity.this,
+                                        "Lỗi hoàn tiền ví (" + r2.code() + ")", Toast.LENGTH_SHORT).show();
+                            }
+                            performDeleteGroupExpense();
+                        }
+
+                        @Override
+                        public void onFailure(Call<Void> c2, Throwable t) {
+                            performDeleteGroupExpense();
+                        }
+                    });
+                } else {
+                    performDeleteGroupExpense();
+                }
+            }
+
+            @Override
+            public void onFailure(Call<List<Transaction>> call, Throwable t) {
+                performDeleteGroupExpense();
+            }
+        });
+    }
+
+    private void performDeleteGroupExpense() {
+        api.deleteGroupExpense("eq." + editingExpenseId).enqueue(new Callback<Void>() {
+            @Override
+            public void onResponse(Call<Void> call, Response<Void> response) {
+                if (isFinishing() || isDestroyed()) return;
+                if (response.isSuccessful()) {
+                    Toast.makeText(GroupExpenseFormActivity.this, "Đã xóa khoản chi", Toast.LENGTH_SHORT).show();
+                    finish();
+                } else {
+                    Toast.makeText(GroupExpenseFormActivity.this,
+                            "Lỗi xóa khoản chi (" + response.code() + ")", Toast.LENGTH_SHORT).show();
+                }
+            }
+
+            @Override
+            public void onFailure(Call<Void> call, Throwable t) {
+                if (!isFinishing() && !isDestroyed()) {
+                    Toast.makeText(GroupExpenseFormActivity.this, "Lỗi kết nối: " + t.getMessage(), Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
     }
 
     private void loadMembers() {
@@ -303,10 +394,19 @@ public class GroupExpenseFormActivity extends AppCompatActivity {
                         api.deleteGroupExpenseSplits("eq." + editingExpenseId).enqueue(new Callback<Void>() {
                             @Override
                             public void onResponse(Call<Void> c2, Response<Void> r2) {
-                                saveSplits(editingExpenseId, splitPayloads, false, title, finalMyOwed);
+                                if (r2.isSuccessful()) {
+                                    saveSplits(editingExpenseId, splitPayloads, false, title, finalMyOwed);
+                                } else {
+                                    resetSaving();
+                                    Toast.makeText(GroupExpenseFormActivity.this,
+                                            "Lỗi xóa chi tiết cũ (" + r2.code() + ")", Toast.LENGTH_SHORT).show();
+                                }
                             }
 
-                            @Override public void onFailure(Call<Void> c2, Throwable t) { resetSaving(); }
+                            @Override
+                            public void onFailure(Call<Void> c2, Throwable t) {
+                                resetSaving();
+                            }
                         });
                     } else {
                         resetSaving();
@@ -347,12 +447,7 @@ public class GroupExpenseFormActivity extends AppCompatActivity {
             public void onResponse(Call<Void> call, Response<Void> response) {
                 if (isFinishing() || isDestroyed()) return;
                 if (response.isSuccessful()) {
-                    if (binding.cbSyncPersonal.isChecked() && myOwed > 0) {
-                        syncToPersonalWallet(title, myOwed);
-                    } else {
-                        Toast.makeText(GroupExpenseFormActivity.this, "Đã lưu khoản chi chung!", Toast.LENGTH_SHORT).show();
-                        finish();
-                    }
+                    handlePersonalSync(expenseId, title, myOwed);
                 } else {
                     if (rollbackOnFail) api.deleteGroupExpense("eq." + expenseId).enqueue(new Callback<Void>() {
                         @Override public void onResponse(Call<Void> c, Response<Void> r) {}
@@ -372,41 +467,98 @@ public class GroupExpenseFormActivity extends AppCompatActivity {
         });
     }
 
-    private void syncToPersonalWallet(String title, long myOwed) {
+    private void handlePersonalSync(String expenseId, String title, long myOwed) {
         String userId = SessionManager.getInstance(this).getUserId();
-        api.getUserWallets("eq." + userId).enqueue(new Callback<List<Wallet>>() {
-            @Override
-            public void onResponse(Call<List<Wallet>> call, Response<List<Wallet>> response) {
-                if (isFinishing() || isDestroyed()) return;
-                if (response.isSuccessful() && response.body() != null && !response.body().isEmpty()) {
-                    String walletId = response.body().get(0).id;
-                    Map<String, Object> rpc = new HashMap<>();
-                    rpc.put("p_wallet_id", walletId);
-                    rpc.put("p_type", "EXPENSE");
-                    rpc.put("p_amount", myOwed);
-                    rpc.put("p_note", "[Nhóm] " + title);
-                    api.upsertTransactionWithWallet(rpc).enqueue(new Callback<Void>() {
-                        @Override
-                        public void onResponse(Call<Void> c2, Response<Void> r2) {
-                            if (isFinishing() || isDestroyed()) return;
-                            Toast.makeText(GroupExpenseFormActivity.this, "Đã lưu & đồng bộ về sổ cá nhân!", Toast.LENGTH_SHORT).show();
-                            finish();
-                        }
+        boolean syncChecked = binding.cbSyncPersonal.isChecked();
 
-                        @Override
-                        public void onFailure(Call<Void> c2, Throwable t) {
-                            if (!isFinishing() && !isDestroyed()) finish();
-                        }
-                    });
-                } else {
-                    Toast.makeText(GroupExpenseFormActivity.this, "Đã lưu khoản chi (chưa có ví cá nhân để đồng bộ)", Toast.LENGTH_SHORT).show();
-                    finish();
+        api.getSyncedTransaction("eq." + userId, "eq." + expenseId).enqueue(new Callback<List<Transaction>>() {
+            @Override
+            public void onResponse(Call<List<Transaction>> call, Response<List<Transaction>> response) {
+                if (isFinishing() || isDestroyed()) return;
+                String existingTxId = (response.isSuccessful() && response.body() != null && !response.body().isEmpty())
+                        ? response.body().get(0).id : null;
+
+                if (!syncChecked || myOwed <= 0) {
+                    if (existingTxId != null) {
+                        Map<String, Object> delParams = new HashMap<>();
+                        delParams.put("p_id", existingTxId);
+                        api.deleteTransactionWithWallet(delParams).enqueue(new Callback<Void>() {
+                            @Override
+                            public void onResponse(Call<Void> c2, Response<Void> r2) {
+                                if (!r2.isSuccessful()) {
+                                    Toast.makeText(GroupExpenseFormActivity.this,
+                                            "Lỗi hoàn tiền ví (" + r2.code() + ")", Toast.LENGTH_SHORT).show();
+                                } else {
+                                    Toast.makeText(GroupExpenseFormActivity.this,
+                                            "Đã lưu & hoàn tiền về ví cá nhân!", Toast.LENGTH_SHORT).show();
+                                }
+                                finish();
+                            }
+
+                            @Override
+                            public void onFailure(Call<Void> c2, Throwable t) {
+                                finish();
+                            }
+                        });
+                    } else {
+                        Toast.makeText(GroupExpenseFormActivity.this, "Đã lưu khoản chi chung!", Toast.LENGTH_SHORT).show();
+                        finish();
+                    }
+                    return;
                 }
+
+                if (userWallets.isEmpty()) {
+                    Toast.makeText(GroupExpenseFormActivity.this,
+                            "Đã lưu khoản chi (chưa có ví cá nhân để đồng bộ)", Toast.LENGTH_SHORT).show();
+                    finish();
+                    return;
+                }
+
+                int walletPos = Math.max(0, binding.spinnerSyncWallet.getSelectedItemPosition());
+                String walletId = userWallets.get(Math.min(walletPos, userWallets.size() - 1)).id;
+
+                Map<String, Object> rpc = new HashMap<>();
+                if (existingTxId != null) {
+                    rpc.put("p_id", existingTxId);
+                }
+                rpc.put("p_wallet_id", walletId);
+                rpc.put("p_type", "EXPENSE");
+                rpc.put("p_amount", myOwed);
+                rpc.put("p_note", "[Nhóm] " + title);
+                rpc.put("p_group_expense_id", expenseId);
+
+                api.upsertTransactionWithWallet(rpc).enqueue(new Callback<Void>() {
+                    @Override
+                    public void onResponse(Call<Void> c2, Response<Void> r2) {
+                        if (isFinishing() || isDestroyed()) return;
+                        if (r2.isSuccessful()) {
+                            Toast.makeText(GroupExpenseFormActivity.this,
+                                    "Đã lưu & đồng bộ về sổ cá nhân!", Toast.LENGTH_SHORT).show();
+                            finish();
+                        } else {
+                            resetSaving();
+                            Toast.makeText(GroupExpenseFormActivity.this,
+                                    "Lỗi đồng bộ ví cá nhân (" + r2.code() + ")", Toast.LENGTH_SHORT).show();
+                        }
+                    }
+
+                    @Override
+                    public void onFailure(Call<Void> c2, Throwable t) {
+                        if (!isFinishing() && !isDestroyed()) {
+                            resetSaving();
+                            Toast.makeText(GroupExpenseFormActivity.this,
+                                    "Lỗi kết nối đồng bộ ví: " + t.getMessage(), Toast.LENGTH_SHORT).show();
+                        }
+                    }
+                });
             }
 
             @Override
-            public void onFailure(Call<List<Wallet>> call, Throwable t) {
-                if (!isFinishing() && !isDestroyed()) finish();
+            public void onFailure(Call<List<Transaction>> call, Throwable t) {
+                if (!isFinishing() && !isDestroyed()) {
+                    Toast.makeText(GroupExpenseFormActivity.this, "Đã lưu khoản chi chung!", Toast.LENGTH_SHORT).show();
+                    finish();
+                }
             }
         });
     }

@@ -142,9 +142,10 @@ public class GroupDebtActivity extends AppCompatActivity {
     }
 
     private void confirmSettle(DebtSimplifier.TransferSuggestion s) {
+        NumberFormat nf = NumberFormat.getInstance(new Locale("vi", "VN"));
         new AlertDialog.Builder(this)
                 .setTitle("Xác nhận gạch nợ")
-                .setMessage("Xác nhận đã thanh toán " + s.amount + " đ?")
+                .setMessage("Xác nhận đã thanh toán " + nf.format(s.amount) + " đ?")
                 .setPositiveButton("Gạch nợ", (d, w) ->
                         repository.settleDebt(groupId, s.fromUserId, s.toUserId, s.amount, "Settle Up",
                                 new GroupRepository.RepoCallback<Void>() {

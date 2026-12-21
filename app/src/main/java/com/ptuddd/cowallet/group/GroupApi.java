@@ -97,8 +97,20 @@ public interface GroupApi {
     Call<Void> settleGroupDebt(@Body Map<String, Object> params);
 
     @GET("rest/v1/wallets")
-    Call<List<com.ptuddd.cowallet.core.model.Wallet>> getUserWallets(@Query("user_id") String userIdFilter);
+    Call<List<com.ptuddd.cowallet.core.model.Wallet>> getUserWallets(
+            @Query("user_id") String userIdFilter,
+            @Query("order") String order
+    );
+
+    @GET("rest/v1/transactions")
+    Call<List<com.ptuddd.cowallet.core.model.Transaction>> getSyncedTransaction(
+            @Query("user_id") String userIdFilter,
+            @Query("group_expense_id") String groupExpenseIdFilter
+    );
 
     @POST("rest/v1/rpc/upsert_transaction_with_wallet")
     Call<Void> upsertTransactionWithWallet(@Body Map<String, Object> params);
+
+    @POST("rest/v1/rpc/delete_transaction_with_wallet")
+    Call<Void> deleteTransactionWithWallet(@Body Map<String, Object> params);
 }
