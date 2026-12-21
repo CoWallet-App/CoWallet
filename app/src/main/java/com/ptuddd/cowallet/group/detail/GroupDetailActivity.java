@@ -12,6 +12,7 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.fragment.app.Fragment;
 import androidx.viewpager2.adapter.FragmentStateAdapter;
+import androidx.viewpager2.widget.ViewPager2;
 
 import com.google.android.material.tabs.TabLayoutMediator;
 import com.google.gson.JsonObject;
@@ -79,6 +80,17 @@ public class GroupDetailActivity extends AppCompatActivity {
             else if (position == 1) tab.setText("Công nợ");
             else tab.setText("Thành viên");
         }).attach();
+
+        binding.viewPager.registerOnPageChangeCallback(new ViewPager2.OnPageChangeCallback() {
+            @Override
+            public void onPageSelected(int position) {
+                if (position == 0) {
+                    binding.fabAddExpense.show();
+                } else {
+                    binding.fabAddExpense.hide();
+                }
+            }
+        });
 
         if (groupId != null) {
             realtimeClient = new SupabaseRealtimeClient(this);

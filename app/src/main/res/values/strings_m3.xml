@@ -31,4 +31,12 @@
     <string name="m3_save_expense">LƯU KHOẢN CHI CHUNG</string>
     <string name="m3_settle_up_title">Thanh toán &amp; Tối giản nợ</string>
     <string name="m3_settle_up_btn">GẠCH NỢ (SETTLE UP)</string>
+    <string name="m3_create_group_dialog_title">Tạo nhóm quỹ mới</string>
+    <string name="m3_create_group_dialog_subtitle">Chia tiền chung &amp; đồng bộ Realtime cùng bạn bè</string>
+    <string name="m3_create_group_name_label">Tên nhóm</string>
+    <string name="m3_create_group_name_hint">Ví dụ: Nhóm Ở Trọ 2026</string>
+    <string name="m3_create_group_desc_label">Mô tả ngắn (Tùy chọn)</string>
+    <string name="m3_create_group_desc_hint">Tiền điện, nước, đi chợ hằng tháng...</string>
+    <string name="m3_create_group_submit">TẠO NHÓM</string>
+    <string name="m3_create_group_name_required">Vui lòng nhập tên nhóm</string>
 </resources>

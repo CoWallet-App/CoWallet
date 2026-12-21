@@ -36,13 +36,18 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnCreateGroup"
-                    style="@style/Widget.Material3.Button.TonalButton"
                     android:layout_width="wrap_content"
-                    android:layout_height="40dp"
+                    android:layout_height="36dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:minWidth="0dp"
+                    android:paddingHorizontal="14dp"
                     android:text="@string/m3_create_group"
                     android:textColor="@color/cw_on_primary"
-                    app:backgroundTint="@color/cw_primary"
-                    app:cornerRadius="20dp" />
+                    android:textSize="13sp"
+                    android:textStyle="bold"
+                    app:backgroundTint="@color/cw_secondary"
+                    app:cornerRadius="18dp" />
             </LinearLayout>
 
             <!-- Banner Tổng công nợ nhóm (Realtime) -->

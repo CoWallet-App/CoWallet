@@ -59,8 +59,13 @@ public class GroupRepository {
     }
 
     public void createGroup(String name, String inviteCode, String userId, RepoCallback<Group> callback) {
+        createGroup(name, "", inviteCode, userId, callback);
+    }
+
+    public void createGroup(String name, String description, String inviteCode, String userId, RepoCallback<Group> callback) {
         Map<String, Object> body = new HashMap<>();
         body.put("name", name);
+        body.put("description", description != null ? description.trim() : "");
         body.put("invite_code", inviteCode);
         body.put("created_by", userId);
 

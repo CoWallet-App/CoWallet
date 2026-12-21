@@ -2,12 +2,13 @@ package com.ptuddd.cowallet.group.list;
 
 import android.app.AlertDialog;
 import android.content.Intent;
+import android.graphics.Color;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -15,6 +16,9 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
+import com.google.android.material.bottomsheet.BottomSheetBehavior;
+import com.google.android.material.bottomsheet.BottomSheetDialog;
+import com.ptuddd.cowallet.R;
 import com.ptuddd.cowallet.core.model.Group;
 import com.ptuddd.cowallet.core.model.GroupExpense;
 import com.ptuddd.cowallet.core.model.GroupExpenseSplit;
@@ -22,6 +26,7 @@ import com.ptuddd.cowallet.core.model.GroupMember;
 import com.ptuddd.cowallet.core.model.Settlement;
 import com.ptuddd.cowallet.core.session.SessionManager;
 import com.ptuddd.cowallet.core.utils.NavConstants;
+import com.ptuddd.cowallet.databinding.DialogGroupCreateBinding;
 import com.ptuddd.cowallet.databinding.FragmentGroupListBinding;
 import com.ptuddd.cowallet.group.debt.GroupDebtActivity;
 import com.ptuddd.cowallet.group.detail.GroupDetailActivity;
@@ -194,35 +199,66 @@ public class GroupListFragment extends Fragment {
     }
 
     private void showCreateGroupDialog() {
-        EditText input = new EditText(requireContext());
-        input.setHint("Tên nhóm (vd: Ở Trọ 2026)");
-        new AlertDialog.Builder(requireContext())
-                .setTitle("Tạo nhóm quỹ mới")
-                .setView(input)
-                .setPositiveButton("Tạo", (dialog, which) -> {
-                    String name = input.getText().toString().trim();
-                    if (TextUtils.isEmpty(name)) {
-                        Toast.makeText(requireContext(), "Vui lòng nhập tên nhóm", Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-                    String userId = SessionManager.getInstance(requireContext()).getUserId();
-                    repository.createGroup(name, generateInviteCode(), userId, new GroupRepository.RepoCallback<Group>() {
-                        @Override
-                        public void onSuccess(Group data) {
-                            if (!isAdded()) return;
-                            Toast.makeText(requireContext(), "Đã tạo nhóm " + data.name, Toast.LENGTH_SHORT).show();
-                            loadGroups();
-                        }
+        BottomSheetDialog dialog = new BottomSheetDialog(requireContext());
+        DialogGroupCreateBinding sheet = DialogGroupCreateBinding.inflate(getLayoutInflater());
 
-                        @Override
-                        public void onError(String message) {
-                            if (!isAdded()) return;
-                            Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show();
-                        }
-                    });
-                })
-                .setNegativeButton("Hủy", null)
-                .show();
+        sheet.btnCloseCreateGroup.setOnClickListener(v -> dialog.dismiss());
+        sheet.btnCancelCreateGroup.setOnClickListener(v -> dialog.dismiss());
+
+        sheet.btnConfirmCreateGroup.setOnClickListener(v -> {
+            sheet.tilCreateGroupName.setError(null);
+            String name = sheet.etCreateGroupName.getText() != null
+                    ? sheet.etCreateGroupName.getText().toString().trim() : "";
+            String desc = sheet.etCreateGroupDesc.getText() != null
+                    ? sheet.etCreateGroupDesc.getText().toString().trim() : "";
+
+            if (TextUtils.isEmpty(name)) {
+                sheet.tilCreateGroupName.setError(getString(R.string.m3_create_group_name_required));
+                sheet.etCreateGroupName.requestFocus();
+                return;
+            }
+
+            String userId = SessionManager.getInstance(requireContext()).getUserId();
+            if (TextUtils.isEmpty(userId)) {
+                Toast.makeText(requireContext(), "Vui lòng đăng nhập lại", Toast.LENGTH_SHORT).show();
+                return;
+            }
+
+            sheet.btnConfirmCreateGroup.setEnabled(false);
+            sheet.btnCancelCreateGroup.setEnabled(false);
+            sheet.progressCreateGroup.setVisibility(View.VISIBLE);
+
+            repository.createGroup(name, desc, generateInviteCode(), userId, new GroupRepository.RepoCallback<Group>() {
+                @Override
+                public void onSuccess(Group data) {
+                    if (!isAdded()) return;
+                    dialog.dismiss();
+                    Toast.makeText(requireContext(), "Đã tạo nhóm " + data.name, Toast.LENGTH_SHORT).show();
+                    loadGroups();
+                }
+
+                @Override
+                public void onError(String message) {
+                    if (!isAdded()) return;
+                    sheet.btnConfirmCreateGroup.setEnabled(true);
+                    sheet.btnCancelCreateGroup.setEnabled(true);
+                    sheet.progressCreateGroup.setVisibility(View.GONE);
+                    Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show();
+                }
+            });
+        });
+
+        dialog.setContentView(sheet.getRoot());
+        dialog.setOnShowListener(d -> {
+            FrameLayout bottomSheet = dialog.findViewById(com.google.android.material.R.id.design_bottom_sheet);
+            if (bottomSheet != null) {
+                bottomSheet.setBackgroundColor(Color.TRANSPARENT);
+                BottomSheetBehavior<FrameLayout> behavior = BottomSheetBehavior.from(bottomSheet);
+                behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
+                behavior.setSkipCollapsed(true);
+            }
+        });
+        dialog.show();
     }
 
     private String generateInviteCode() {
