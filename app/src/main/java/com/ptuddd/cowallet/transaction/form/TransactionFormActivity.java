@@ -28,6 +28,9 @@ public class TransactionFormActivity extends AppCompatActivity {
     private TransactionRepository repository;
 
     private String editingId;
+    private String originalWalletId;
+    private String originalType;
+    private double originalAmount = 0;
     private String currentType = "EXPENSE";
     private String selectedCategoryId;
     private String selectedWalletId;
@@ -183,6 +186,9 @@ public class TransactionFormActivity extends AppCompatActivity {
                 binding.progressBar.setVisibility(View.GONE);
                 isBindingExisting = true;
                 currentType = "INCOME".equals(tx.type) ? "INCOME" : "EXPENSE";
+                originalType = currentType;
+                originalWalletId = tx.walletId;
+                originalAmount = tx.amount;
                 selectedCategoryId = tx.categoryId;
                 selectedWalletId = tx.walletId;
 
@@ -287,6 +293,37 @@ public class TransactionFormActivity extends AppCompatActivity {
 
         String note = binding.etNote.getText() != null ? binding.etNote.getText().toString() : "";
 
+        if ("EXPENSE".equals(currentType)) {
+            M2Wallet selectedWallet = null;
+            for (M2Wallet w : wallets) {
+                if (w.id != null && w.id.equals(selectedWalletId)) {
+                    selectedWallet = w;
+                    break;
+                }
+            }
+            if (selectedWallet != null) {
+                double available = selectedWallet.balance;
+                if (editingId != null && selectedWallet.id.equals(originalWalletId)) {
+                    available += "EXPENSE".equals(originalType) ? originalAmount : -originalAmount;
+                }
+                if (amount > available) {
+                    new AlertDialog.Builder(this)
+                            .setTitle("Cảnh báo vượt số dư ví")
+                            .setMessage("Số tiền chi (" + M2FormatUtils.formatVnd(amount)
+                                    + ") vượt quá số dư hiện tại của ví " + selectedWallet.name
+                                    + " (" + M2FormatUtils.formatVnd(available) + "). Bạn vẫn muốn lưu?")
+                            .setPositiveButton("Vẫn lưu", (d, w) -> performSave(amount, note))
+                            .setNegativeButton("Hủy", null)
+                            .show();
+                    return;
+                }
+            }
+        }
+
+        performSave(amount, note);
+    }
+
+    private void performSave(double amount, String note) {
         binding.btnSave.setEnabled(false);
         binding.progressBar.setVisibility(View.VISIBLE);
 

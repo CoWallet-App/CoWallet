@@ -103,4 +103,10 @@ public class MainActivity extends AppCompatActivity {
             // Giữ nguyên Fragment hiện tại khi bấm lại đúng tab đang mở
         });
     }
+
+    public void navigateToTab(int navItemId) {
+        if (binding != null) {
+            binding.bottomNav.setSelectedItemId(navItemId);
+        }
+    }
 }

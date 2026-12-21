@@ -44,6 +44,7 @@ public class TransactionListActivity extends AppCompatActivity {
     private String selectedCategoryId;
     private String searchQuery = "";
     private boolean isResetting = false;
+    private int lastValidTimeChipId = R.id.chipTimeMonth;
 
     private final Handler searchHandler = new Handler(Looper.getMainLooper());
     private Runnable searchRunnable;
@@ -62,6 +63,7 @@ public class TransactionListActivity extends AppCompatActivity {
             intent.putExtra(NavConstants.EXTRA_TRANSACTION_ID, tx.id);
             startActivity(intent);
         });
+        adapter.setGroupedByDate(true);
         binding.rvTransactions.setLayoutManager(new LinearLayoutManager(this));
         binding.rvTransactions.setAdapter(adapter);
 
@@ -118,19 +120,23 @@ public class TransactionListActivity extends AppCompatActivity {
             }
             int id = checkedIds.get(0);
             if (id == R.id.chipTimeToday) {
+                lastValidTimeChipId = id;
                 Date[] r = M2FormatUtils.getTodayRange();
                 startDate = r[0];
                 endDate = r[1];
                 loadTransactions();
             } else if (id == R.id.chipTimeWeek) {
+                lastValidTimeChipId = id;
                 Date[] r = M2FormatUtils.getCurrentWeekRange();
                 startDate = r[0];
                 endDate = r[1];
                 loadTransactions();
             } else if (id == R.id.chipTimeMonth) {
+                lastValidTimeChipId = id;
                 applyMonthRange();
                 loadTransactions();
             } else if (id == R.id.chipTimeAll) {
+                lastValidTimeChipId = id;
                 startDate = null;
                 endDate = null;
                 loadTransactions();
@@ -166,28 +172,52 @@ public class TransactionListActivity extends AppCompatActivity {
         endDate = r[1];
     }
 
+    private void restoreLastTimeChip() {
+        isResetting = true;
+        binding.chipGroupTime.check(lastValidTimeChipId);
+        isResetting = false;
+    }
+
     private void pickCustomRange() {
         Calendar cal = Calendar.getInstance();
-        new DatePickerDialog(this, (view, y1, m1, d1) -> {
+        final boolean[] firstConfirmed = {false};
+        DatePickerDialog startDialog = new DatePickerDialog(this, (view, y1, m1, d1) -> {
+            firstConfirmed[0] = true;
             Calendar start = Calendar.getInstance();
             start.set(y1, m1, d1);
             M2FormatUtils.setStartOfDay(start);
 
-            new DatePickerDialog(this, (view2, y2, m2, d2) -> {
+            final boolean[] secondConfirmed = {false};
+            DatePickerDialog endDialog = new DatePickerDialog(this, (view2, y2, m2, d2) -> {
+                secondConfirmed[0] = true;
                 Calendar end = Calendar.getInstance();
                 end.set(y2, m2, d2);
                 M2FormatUtils.setEndOfDay(end);
                 if (end.before(start)) {
                     Toast.makeText(this, "Ngày kết thúc phải sau ngày bắt đầu", Toast.LENGTH_SHORT).show();
+                    restoreLastTimeChip();
                     return;
                 }
+                lastValidTimeChipId = R.id.chipTimeCustom;
                 startDate = start.getTime();
                 endDate = end.getTime();
                 binding.chipTimeCustom.setText(M2FormatUtils.formatDisplayDate(startDate)
                         + " - " + M2FormatUtils.formatDisplayDate(endDate));
                 loadTransactions();
-            }, y1, m1, d1).show();
-        }, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)).show();
+            }, y1, m1, d1);
+            endDialog.setOnDismissListener(d -> {
+                if (!secondConfirmed[0]) {
+                    restoreLastTimeChip();
+                }
+            });
+            endDialog.show();
+        }, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH));
+        startDialog.setOnDismissListener(d -> {
+            if (!firstConfirmed[0]) {
+                restoreLastTimeChip();
+            }
+        });
+        startDialog.show();
     }
 
     private void showWalletFilterDialog() {
@@ -255,6 +285,7 @@ public class TransactionListActivity extends AppCompatActivity {
         searchQuery = "";
         binding.etSearch.setText("");
         binding.chipTimeCustom.setText(R.string.m2_custom_range);
+        lastValidTimeChipId = R.id.chipTimeMonth;
         binding.chipTimeMonth.setChecked(true);
         binding.chipTypeAll.setChecked(true);
         binding.btnFilterWallet.setText("Ví: Tất cả");

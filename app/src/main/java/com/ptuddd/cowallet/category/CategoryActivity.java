@@ -4,12 +4,15 @@ import android.app.AlertDialog;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.core.content.ContextCompat;
+import androidx.recyclerview.widget.GridLayoutManager;
 
 import com.ptuddd.cowallet.R;
 import com.ptuddd.cowallet.core.session.SessionManager;
@@ -18,17 +21,21 @@ import com.ptuddd.cowallet.databinding.DialogCategoryFormBinding;
 import com.ptuddd.cowallet.transaction.data.M2Category;
 import com.ptuddd.cowallet.transaction.data.TransactionRepository;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 public class CategoryActivity extends AppCompatActivity {
     private static final String[] COLOR_PRESETS = {
-            "#EA580C", "#DC2626", "#2563EB", "#7C3AED", "#16A34A", "#0891B2"
+            "#FF628B", "#4A7EFF", "#FFB800", "#16A34A", "#7C3AED", "#EA580C"
     };
 
     private ActivityCategoryBinding binding;
     private TransactionRepository repository;
     private CategoryAdapter adapter;
     private String currentType = "EXPENSE";
+    private String searchQuery = "";
+    private final List<M2Category> allTypeCategories = new ArrayList<>();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -40,7 +47,14 @@ public class CategoryActivity extends AppCompatActivity {
         binding.toolbar.setNavigationOnClickListener(v -> finish());
 
         adapter = new CategoryAdapter(this::confirmDelete);
-        binding.rvCategories.setLayoutManager(new LinearLayoutManager(this));
+        GridLayoutManager gridLayoutManager = new GridLayoutManager(this, 2);
+        gridLayoutManager.setSpanSizeLookup(new GridLayoutManager.SpanSizeLookup() {
+            @Override
+            public int getSpanSize(int position) {
+                return adapter.isHeader(position) ? 2 : 1;
+            }
+        });
+        binding.rvCategories.setLayoutManager(gridLayoutManager);
         binding.rvCategories.setAdapter(adapter);
 
         binding.toggleType.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
@@ -49,6 +63,22 @@ public class CategoryActivity extends AppCompatActivity {
             }
             currentType = (checkedId == R.id.btnTypeIncome) ? "INCOME" : "EXPENSE";
             loadCategories();
+        });
+
+        binding.etSearchCategory.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                searchQuery = s != null ? s.toString().trim() : "";
+                applySearchFilter();
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+            }
         });
 
         binding.fabAdd.setOnClickListener(v -> showCreateDialog());
@@ -64,8 +94,11 @@ public class CategoryActivity extends AppCompatActivity {
                     return;
                 }
                 binding.progressBar.setVisibility(View.GONE);
-                adapter.submitList(data);
-                binding.tvEmpty.setVisibility(data.isEmpty() ? View.VISIBLE : View.GONE);
+                allTypeCategories.clear();
+                if (data != null) {
+                    allTypeCategories.addAll(data);
+                }
+                applySearchFilter();
             }
 
             @Override
@@ -77,6 +110,18 @@ public class CategoryActivity extends AppCompatActivity {
                 Toast.makeText(CategoryActivity.this, message, Toast.LENGTH_SHORT).show();
             }
         });
+    }
+
+    private void applySearchFilter() {
+        List<M2Category> filtered = new ArrayList<>();
+        String q = searchQuery.toLowerCase(new Locale("vi", "VN"));
+        for (M2Category c : allTypeCategories) {
+            if (q.isEmpty() || (c.name != null && c.name.toLowerCase(new Locale("vi", "VN")).contains(q))) {
+                filtered.add(c);
+            }
+        }
+        adapter.submitList(filtered);
+        binding.tvEmpty.setVisibility(filtered.isEmpty() ? View.VISIBLE : View.GONE);
     }
 
     private void showCreateDialog() {
@@ -156,12 +201,13 @@ public class CategoryActivity extends AppCompatActivity {
 
     private void renderColorDots(View[] views, String selectedHex) {
         int strokePx = (int) (3 * getResources().getDisplayMetrics().density);
+        int strokeColor = ContextCompat.getColor(this, R.color.cw_text_primary);
         for (int i = 0; i < views.length; i++) {
             GradientDrawable bg = new GradientDrawable();
             bg.setShape(GradientDrawable.OVAL);
             bg.setColor(Color.parseColor(COLOR_PRESETS[i]));
             if (COLOR_PRESETS[i].equals(selectedHex)) {
-                bg.setStroke(strokePx, Color.BLACK);
+                bg.setStroke(strokePx, strokeColor);
             }
             views[i].setBackground(bg);
         }
