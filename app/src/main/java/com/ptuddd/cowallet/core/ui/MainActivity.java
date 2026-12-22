@@ -45,7 +45,7 @@ public class MainActivity extends AppCompatActivity {
         setupBottomNavigation();
 
         if (savedInstanceState == null) {
-            binding.bottomNav.setSelectedItemId(R.id.nav_dashboard);
+            showTabFragment(R.id.nav_dashboard);
         }
     }
 
@@ -75,37 +75,47 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void setupBottomNavigation() {
-        binding.bottomNav.setOnItemSelectedListener(item -> {
-            Fragment target;
-            int id = item.getItemId();
-            if (id == R.id.nav_dashboard) {
-                target = new DashboardFragment();
-            } else if (id == R.id.nav_wallet) {
-                target = new WalletFragment();
-            } else if (id == R.id.nav_groups) {
-                target = new GroupListFragment();
-            } else if (id == R.id.nav_analytics) {
-                target = new AnalyticsFragment();
-            } else if (id == R.id.nav_profile) {
-                target = new ProfileFragment();
-            } else {
-                return false;
-            }
-
-            getSupportFragmentManager()
-                    .beginTransaction()
-                    .replace(R.id.fragmentContainer, target)
-                    .commit();
-            return true;
-        });
+        binding.bottomNav.setOnItemSelectedListener(item -> showTabFragment(item.getItemId()));
 
         binding.bottomNav.setOnItemReselectedListener(item -> {
-            // Giữ nguyên Fragment hiện tại khi bấm lại đúng tab đang mở
+            if (getSupportFragmentManager().findFragmentById(R.id.fragmentContainer) == null) {
+                showTabFragment(item.getItemId());
+            }
         });
     }
 
+    private boolean showTabFragment(int navItemId) {
+        Fragment target;
+        if (navItemId == R.id.nav_dashboard) {
+            target = new DashboardFragment();
+        } else if (navItemId == R.id.nav_wallet) {
+            target = new WalletFragment();
+        } else if (navItemId == R.id.nav_groups) {
+            target = new GroupListFragment();
+        } else if (navItemId == R.id.nav_analytics) {
+            target = new AnalyticsFragment();
+        } else if (navItemId == R.id.nav_profile) {
+            target = new ProfileFragment();
+        } else {
+            return false;
+        }
+
+        getSupportFragmentManager()
+                .beginTransaction()
+                .replace(R.id.fragmentContainer, target)
+                .commit();
+        return true;
+    }
+
     public void navigateToTab(int navItemId) {
-        if (binding != null) {
+        if (binding == null) {
+            return;
+        }
+        if (binding.bottomNav.getSelectedItemId() == navItemId) {
+            if (getSupportFragmentManager().findFragmentById(R.id.fragmentContainer) == null) {
+                showTabFragment(navItemId);
+            }
+        } else {
             binding.bottomNav.setSelectedItemId(navItemId);
         }
     }
